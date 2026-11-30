@@ -4,7 +4,8 @@ import { UserFacingError } from '../_shared/errors.ts'
 
 // tech_users (recherche par technologie) : retirée le 19/11/2026, gardée pour lire l'historique
 // profile_search : recherches enregistrées (prospect_strategies), lancées à chaque passage s'il y en a
-export type SourceKey = 'job_postings' | 'recent_creations' | 'tech_users' | 'profile_search'
+// company_watch : veille des entreprises déjà suivies (BODACC, registre), à chaque passage complet
+export type SourceKey = 'job_postings' | 'recent_creations' | 'tech_users' | 'profile_search' | 'company_watch'
 
 // Intermédiaires acceptés dans les offres d'emploi (prospection_settings.accepted_intermediaries)
 export type Intermediary = 'consulting' | 'recruiters' | 'platforms' | 'staffing'

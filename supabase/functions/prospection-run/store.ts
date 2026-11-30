@@ -197,7 +197,14 @@ export async function insertSignal(
   admin: SupabaseClient,
   userId: string,
   companyId: string,
-  signal: { type: string; dedupeKey: string; sourceUrl: string | null; evidence: Record<string, unknown> }
+  signal: {
+    type: string
+    dedupeKey: string
+    sourceUrl: string | null
+    evidence: Record<string, unknown>
+    // Fin de validité (date de l'événement + durée du type) : le score l'ignore ensuite
+    expiresAt?: string | null
+  }
 ): Promise<boolean> {
   const { error } = await admin.from('company_signals').insert({
     user_id: userId,
@@ -206,6 +213,7 @@ export async function insertSignal(
     dedupe_key: signal.dedupeKey,
     source_url: signal.sourceUrl,
     evidence: signal.evidence,
+    ...(signal.expiresAt ? { expires_at: signal.expiresAt } : {}),
   })
 
   if (!error) return true

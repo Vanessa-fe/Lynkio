@@ -14,6 +14,7 @@ import {
 } from './context.ts'
 import { detectRecentCreations } from './detect-recent-creations.ts'
 import { detectProfileMatches } from './detect-profile.ts'
+import { watchCompanyEvents } from './detect-company-events.ts'
 import { UNIQUE_VIOLATION } from './store.ts'
 
 // Au-delà, un passage bloqué (fonction interrompue) est considéré comme échoué
@@ -136,6 +137,19 @@ export async function runProspection(
       } catch (error) {
         console.error(`detector ${detector.key}`, error)
         results[detector.key] = { ...newSourceStats(), error: errorMessage(error) }
+      }
+    }
+
+    // Veille des entreprises déjà suivies (BODACC, registre) : à chaque passage complet, sans
+    // consommer le quota de nouvelles entreprises. Rien à montrer si elle n'a rien vérifié.
+    // Elle ne compte pas pour « rien à lancer » : sans recherche, le message dit quoi faire.
+    const searched = Object.keys(results).length > 0
+    if (!only && !strategyId) {
+      try {
+        const watch = await watchCompanyEvents(admin, context)
+        if (watch.seen > 0 && searched) results.company_watch = watch
+      } catch (error) {
+        console.error('detector company_watch', error)
       }
     }
 

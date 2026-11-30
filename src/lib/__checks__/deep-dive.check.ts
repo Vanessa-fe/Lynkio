@@ -45,7 +45,7 @@ test('un résultat prouvé, daté, récent et sûr est retenu', () => {
   assert.equal(finding?.rejection, null)
   assert.equal(finding?.sourceUrl, 'https://presse.example.fr/ouverture-lyon')
   assert.equal(finding?.service, 'Photographie culinaire')
-  assert.equal(finding?.eventLabel, 'Ouverture d’un établissement')
+  assert.equal(finding?.eventLabel, 'Ouverture annoncée')
 })
 
 test('jamais de source inventée : une page non consultée n’est ni retenue ni affichée comme lien', () => {

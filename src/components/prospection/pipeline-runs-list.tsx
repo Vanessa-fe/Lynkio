@@ -31,6 +31,7 @@ const SOURCE_LABELS: Record<string, string> = {
   recent_creations: 'Créations récentes',
   tech_users: 'Recherche par technologie',
   profile_search: 'Vos recherches par profil',
+  company_watch: 'Veille de vos entreprises',
 }
 
 function plural(count: number, singular: string, pluralForm: string) {

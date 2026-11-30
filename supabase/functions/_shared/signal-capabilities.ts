@@ -127,6 +127,40 @@ export const SIGNAL_CAPABILITIES: readonly SignalCapability[] = [
     implementedIn: ['supabase/functions/prospection-run/detect-recent-creations.ts'],
   },
   {
+    id: 'bodacc_company_changes',
+    label: 'Changements publiés au BODACC',
+    detectionLabel: 'Annonces légales BODACC, vérifiées pour vos entreprises à chaque recherche',
+    family: 'company_data',
+    purpose: 'signal',
+    trigger: 'during_search',
+    inputs: ['siren'],
+    method:
+      'Annonces « Modifications diverses » du BODACC (open data) des six derniers mois pour le SIREN : changement de dirigeant (administration) ou nouveau siège ; une société en dissolution ou en cessation est ignorée',
+    cost: { ai: 'none', network: 'public_api' },
+    reliability: 'high',
+    source: 'bodacc',
+    evidence: 'official_record',
+    signals: ['manager_change', 'headquarters_move'],
+    implementedIn: ['supabase/functions/prospection-run/detect-company-events.ts'],
+  },
+  {
+    id: 'registry_establishments',
+    label: 'Établissements du registre officiel',
+    detectionLabel: 'Registre officiel, vérifié pour vos entreprises à chaque recherche',
+    family: 'company_data',
+    purpose: 'signal',
+    trigger: 'during_search',
+    inputs: ['siren', 'company_name'],
+    method:
+      'API Recherche d’entreprises (gratuite, sans clé) : établissement secondaire en activité créé il y a moins de six mois, hors création de l’entreprise elle-même',
+    cost: { ai: 'none', network: 'public_api' },
+    reliability: 'high',
+    source: 'registry',
+    evidence: 'official_record',
+    signals: ['branch_opened'],
+    implementedIn: ['supabase/functions/prospection-run/detect-company-events.ts'],
+  },
+  {
     id: 'site_context',
     label: 'Lecture du site pour comprendre l’entreprise',
     detectionLabel: 'Page d’accueil lue au moment de rédiger un message',
@@ -214,6 +248,9 @@ export const SIGNAL_CAPABILITIES: readonly SignalCapability[] = [
  */
 export const SIGNAL_TYPE_AVAILABILITY: Readonly<Record<string, 'available' | 'unavailable' | 'retired'>> = {
   recently_created: 'available',
+  manager_change: 'available',
+  headquarters_move: 'available',
+  branch_opened: 'available',
   new_establishment: 'available',
   product_launch: 'available',
   funding_round: 'available',
@@ -274,20 +311,29 @@ export type OpportunityEvent = {
 }
 
 export const OPPORTUNITY_EVENTS: readonly OpportunityEvent[] = [
-  { key: 'company_creation', label: 'Création récente de l’entreprise', meaning: 'société immatriculée il y a moins d’un an (annonce légale)', signal: 'recently_created' },
-  { key: 'website_technology', label: 'Site fait avec une technologie que vous maîtrisez', meaning: 'technologie du site repérée dans son code', signal: 'tech_stack_match' },
-  { key: 'website_not_secure', label: 'Site encore servi en HTTP', meaning: 'la page d’accueil répond sans HTTPS', signal: 'website_http_observed' },
-  { key: 'new_establishment', label: 'Ouverture d’un établissement', meaning: 'nouveau lieu, boutique, restaurant, agence ou site ouvert ou annoncé', signal: 'new_establishment' },
-  { key: 'product_launch', label: 'Lancement d’un produit ou d’une offre', meaning: 'nouveau produit, nouvelle gamme, nouveau service ou nouvelle plateforme annoncés', signal: 'product_launch' },
-  { key: 'funding_round', label: 'Levée de fonds', meaning: 'financement annoncé publiquement', signal: 'funding_round' },
-  { key: 'rebranding', label: 'Nouvelle marque ou nouvelle identité', meaning: 'changement de nom, de logo ou d’identité visuelle annoncé', signal: 'rebranding' },
-  { key: 'project_announced', label: 'Nouveau projet annoncé', meaning: 'projet public précis : chantier, programme, partenariat, appel à projets remporté', signal: 'project_announced' },
-  { key: 'expansion', label: 'Développement annoncé', meaning: 'nouveaux marchés, export, croissance d’équipe annoncée publiquement', signal: 'expansion' },
-  { key: 'digital_transformation', label: 'Transformation numérique annoncée', meaning: 'modernisation d’outils, de processus ou d’applications annoncée', signal: 'digital_transformation' },
-  { key: 'software_change', label: 'Changement de logiciel annoncé', meaning: 'déploiement ou remplacement d’un logiciel métier, d’un ERP ou d’un CRM annoncé', signal: 'software_change' },
-  { key: 'event_or_campaign', label: 'Événement ou campagne annoncés', meaning: 'salon, événement ou campagne de communication annoncés', signal: 'event_or_campaign' },
-  { key: 'reorganisation', label: 'Réorganisation ou déménagement annoncés', meaning: 'fusion, rachat, réorganisation, déménagement ou nouveaux locaux annoncés', signal: 'reorganisation' },
+  { key: 'company_creation', label: 'Création récente', meaning: 'société immatriculée il y a moins d’un an (annonce légale)', signal: 'recently_created' },
+  { key: 'manager_change', label: 'Nouveau dirigeant', meaning: 'changement de dirigeant publié au BODACC : un nouveau dirigeant revoit souvent ses prestataires et ses outils', signal: 'manager_change' },
+  { key: 'headquarters_move', label: 'Siège transféré', meaning: 'nouvelle adresse du siège publiée au BODACC : documents, site, signalétique et communication à mettre à jour', signal: 'headquarters_move' },
+  { key: 'branch_opened', label: 'Nouvel établissement', meaning: 'établissement secondaire ouvert il y a moins de six mois (registre officiel)', signal: 'branch_opened' },
+  { key: 'website_technology', label: 'Technologie que vous maîtrisez', meaning: 'technologie du site repérée dans son code', signal: 'tech_stack_match' },
+  { key: 'website_not_secure', label: 'Site non sécurisé (HTTP)', meaning: 'la page d’accueil répond sans HTTPS', signal: 'website_http_observed' },
+  { key: 'new_establishment', label: 'Ouverture annoncée', meaning: 'nouveau lieu, boutique, restaurant, agence ou site annoncé publiquement', signal: 'new_establishment' },
+  { key: 'product_launch', label: 'Lancement d’une offre', meaning: 'nouveau produit, nouvelle gamme, nouveau service ou nouvelle plateforme annoncés', signal: 'product_launch' },
+  { key: 'funding_round', label: 'Levée de fonds', meaning: 'financement annoncé publiquement (rare pour une TPE)', signal: 'funding_round' },
+  { key: 'rebranding', label: 'Nouvelle identité', meaning: 'changement de nom, de logo ou d’identité visuelle annoncé', signal: 'rebranding' },
+  { key: 'project_announced', label: 'Nouveau projet', meaning: 'projet public précis : chantier, programme, partenariat, appel d’offres remporté', signal: 'project_announced' },
+  { key: 'expansion', label: 'Développement annoncé', meaning: 'nouveaux marchés, export, recrutements annoncés publiquement', signal: 'expansion' },
+  { key: 'digital_transformation', label: 'Projet numérique annoncé', meaning: 'modernisation d’outils, de processus ou d’applications annoncée', signal: 'digital_transformation' },
+  { key: 'software_change', label: 'Changement de logiciel', meaning: 'déploiement ou remplacement d’un logiciel métier, d’un ERP ou d’un CRM annoncé', signal: 'software_change' },
+  { key: 'event_or_campaign', label: 'Événement ou campagne', meaning: 'salon, événement ou campagne de communication annoncés', signal: 'event_or_campaign' },
+  { key: 'reorganisation', label: 'Rachat ou réorganisation', meaning: 'fusion, rachat ou réorganisation annoncés', signal: 'reorganisation' },
 ]
+
+/**
+ * Signaux propres au développement web (technique du site, logiciels) : montrés dans les réglages
+ * seulement aux développeurs web, ou à quelqu'un qui leur a donné des points (Sophie ou à la main).
+ */
+export const TECH_ONLY_SIGNALS: readonly string[] = ['tech_stack_match', 'website_http_observed', 'digital_transformation', 'software_change']
 
 /** Au plus autant d'événements recommandés : l'écran reste simple */
 export const MAX_RECOMMENDED_EVENTS = 8
