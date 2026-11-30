@@ -106,6 +106,9 @@ export function IcpForm({
   const isWebDeveloper = professionKey === 'web_developer'
   const { suggested: suggestedSignals, deep: deepSignals, other: otherSignals } = groupSignalsForSettings(signals)
   const mainSignals = [...suggestedSignals, ...deepSignals]
+  // Signaux à 0 point : ceux repérés seulement par « Approfondir avec Sophie », et les autres
+  const otherDeepSignals = otherSignals.filter((signal) => signal.mode === 'deep')
+  const otherAutomaticSignals = otherSignals.filter((signal) => signal.mode !== 'deep')
   const signalWeights = useWatch({ control, name: 'signalWeights' }) ?? {}
   const detectableSignals = signals.filter((signal) => signal.availability === 'available')
   const hasCustomWeights = detectableSignals.some(
@@ -301,10 +304,18 @@ export function IcpForm({
             <p className="text-sm text-muted-foreground">Aucun signal actif pour l&apos;instant.</p>
           )}
 
-          {otherSignals.length > 0 && (
+          {otherAutomaticSignals.length > 0 && (
             <details className="rounded-lg border p-4">
-              <summary className="cursor-pointer font-medium">Autres signaux ({otherSignals.length})</summary>
-              <div className="divide-y mt-3">{otherSignals.map(renderSignal)}</div>
+              <summary className="cursor-pointer font-medium">Autres signaux ({otherAutomaticSignals.length})</summary>
+              <div className="divide-y mt-3">{otherAutomaticSignals.map(renderSignal)}</div>
+            </details>
+          )}
+          {otherDeepSignals.length > 0 && (
+            <details className="rounded-lg border p-4">
+              <summary className="cursor-pointer font-medium">
+                Repérés avec « Approfondir avec Sophie » ({otherDeepSignals.length})
+              </summary>
+              <div className="divide-y mt-3">{otherDeepSignals.map(renderSignal)}</div>
             </details>
           )}
           {errors.signalWeights && (

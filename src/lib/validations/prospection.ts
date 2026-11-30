@@ -170,6 +170,12 @@ export const PROSPECTION_SOURCES = [
     description:
       'Immatriculations publiées au BODACC. Elles ont besoin de tout, mais rarement d\'un gros budget.',
   },
+  {
+    key: 'recent_takeovers',
+    label: 'Commerces tout juste repris',
+    description:
+      'Rachats de fonds publiés au BODACC (restaurant, boutique, institut…) : le nouveau propriétaire remet souvent tout à son image.',
+  },
 ] as const
 
 export type ProspectionSourceKey = (typeof PROSPECTION_SOURCES)[number]['key']

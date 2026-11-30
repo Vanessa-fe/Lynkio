@@ -5,7 +5,8 @@ import { UserFacingError } from '../_shared/errors.ts'
 // tech_users (recherche par technologie) : retirée le 19/11/2026, gardée pour lire l'historique
 // profile_search : recherches enregistrées (prospect_strategies), lancées à chaque passage s'il y en a
 // company_watch : veille des entreprises déjà suivies (BODACC, registre), à chaque passage complet
-export type SourceKey = 'job_postings' | 'recent_creations' | 'tech_users' | 'profile_search' | 'company_watch'
+// recent_takeovers : reprises de commerces (BODACC « Ventes et cessions »), source à cocher
+export type SourceKey = 'job_postings' | 'recent_creations' | 'recent_takeovers' | 'tech_users' | 'profile_search' | 'company_watch'
 
 // Intermédiaires acceptés dans les offres d'emploi (prospection_settings.accepted_intermediaries)
 export type Intermediary = 'consulting' | 'recruiters' | 'platforms' | 'staffing'
@@ -17,6 +18,7 @@ export type Settings = {
   max_companies_per_run: number
   sources: SourceKey[]
   bodacc_cursor: string | null
+  bodacc_takeovers_cursor: string | null
   job_postings_cursor: string | null
 }
 

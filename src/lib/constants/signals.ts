@@ -26,6 +26,7 @@ export const SIGNAL_RELIABILITY_LABELS: Record<SignalReliability, string> = {
 
 export const SIGNAL_SOURCE_LABELS: Record<string, string> = {
   bodacc: 'BODACC (annonces légales)',
+  boamp: 'BOAMP (marchés publics)',
   site: 'site web de l’entreprise',
   registry: 'registre officiel des entreprises',
   france_travail: 'France Travail',

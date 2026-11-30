@@ -56,7 +56,7 @@ export type CapabilityEvidence =
 export type CapabilityReliability = 'high' | 'medium' | 'low'
 
 /** Source enregistrée sur le signal (company_signals.source) */
-export type CapabilitySource = 'bodacc' | 'registry' | 'site' | 'ai_research'
+export type CapabilitySource = 'bodacc' | 'boamp' | 'registry' | 'site' | 'ai_research'
 
 export type SignalCapability = {
   /** Identifiant stable : ne jamais le renommer (il sera enregistré dans les recommandations) */
@@ -144,6 +144,26 @@ export const SIGNAL_CAPABILITIES: readonly SignalCapability[] = [
     implementedIn: ['supabase/functions/prospection-run/detect-company-events.ts'],
   },
   {
+    id: 'bodacc_takeovers',
+    label: 'Reprises de commerces (BODACC)',
+    detectionLabel: 'Annonces légales BODACC : à chaque recherche (si la source est cochée) et pour vos entreprises',
+    family: 'company_data',
+    purpose: 'signal',
+    trigger: 'during_search',
+    inputs: ['search_filters', 'siren'],
+    method:
+      'Annonces « Ventes et cessions » du BODACC (open data) : achat d’un fonds par une société ; apports, fusions et absorptions écartés',
+    cost: { ai: 'none', network: 'public_api' },
+    reliability: 'high',
+    source: 'bodacc',
+    evidence: 'official_record',
+    signals: ['business_takeover'],
+    implementedIn: [
+      'supabase/functions/prospection-run/detect-takeovers.ts',
+      'supabase/functions/prospection-run/detect-company-events.ts',
+    ],
+  },
+  {
     id: 'registry_establishments',
     label: 'Établissements du registre officiel',
     detectionLabel: 'Registre officiel, vérifié pour vos entreprises à chaque recherche',
@@ -158,6 +178,40 @@ export const SIGNAL_CAPABILITIES: readonly SignalCapability[] = [
     source: 'registry',
     evidence: 'official_record',
     signals: ['branch_opened'],
+    implementedIn: ['supabase/functions/prospection-run/detect-company-events.ts'],
+  },
+  {
+    id: 'registry_growth',
+    label: 'Croissance d’après le registre',
+    detectionLabel: 'Registre officiel, vérifié pour vos entreprises à chaque recherche',
+    family: 'company_data',
+    purpose: 'signal',
+    trigger: 'during_search',
+    inputs: ['siren'],
+    method:
+      'API Recherche d’entreprises : tranche d’effectif et comptes publiés comparés à ceux notés sur la fiche (effectif dans une tranche supérieure ; chiffre d’affaires d’une année plus récente en hausse d’au moins 20 %)',
+    cost: { ai: 'none', network: 'public_api' },
+    reliability: 'high',
+    source: 'registry',
+    evidence: 'official_record',
+    signals: ['headcount_growth', 'revenue_growth'],
+    implementedIn: ['supabase/functions/prospection-run/detect-company-events.ts'],
+  },
+  {
+    id: 'boamp_awards',
+    label: 'Marchés publics remportés (BOAMP)',
+    detectionLabel: 'Avis d’attribution du BOAMP, vérifiés pour vos entreprises à chaque recherche',
+    family: 'company_data',
+    purpose: 'signal',
+    trigger: 'during_search',
+    inputs: ['siren', 'company_name'],
+    method:
+      'Avis « Résultat de marché » du BOAMP (open data) des six derniers mois qui citent le SIRET du siège, retenus seulement si le titulaire porte le nom de l’entreprise',
+    cost: { ai: 'none', network: 'public_api' },
+    reliability: 'high',
+    source: 'boamp',
+    evidence: 'official_record',
+    signals: ['public_contract_won'],
     implementedIn: ['supabase/functions/prospection-run/detect-company-events.ts'],
   },
   {
@@ -251,6 +305,10 @@ export const SIGNAL_TYPE_AVAILABILITY: Readonly<Record<string, 'available' | 'un
   manager_change: 'available',
   headquarters_move: 'available',
   branch_opened: 'available',
+  business_takeover: 'available',
+  headcount_growth: 'available',
+  revenue_growth: 'available',
+  public_contract_won: 'available',
   new_establishment: 'available',
   product_launch: 'available',
   funding_round: 'available',
@@ -268,7 +326,6 @@ export const SIGNAL_TYPE_AVAILABILITY: Readonly<Record<string, 'available' | 'un
   outdated_website: 'unavailable',
   slow_website: 'unavailable',
   inactive_blog: 'unavailable',
-  headcount_growth: 'unavailable',
   job_posting_dev: 'retired',
   job_posting_design: 'retired',
   job_posting_digital: 'retired',
@@ -314,6 +371,10 @@ export const OPPORTUNITY_EVENTS: readonly OpportunityEvent[] = [
   { key: 'company_creation', label: 'Création récente', meaning: 'société immatriculée il y a moins d’un an (annonce légale)', signal: 'recently_created' },
   { key: 'manager_change', label: 'Nouveau dirigeant', meaning: 'changement de dirigeant publié au BODACC : un nouveau dirigeant revoit souvent ses prestataires et ses outils', signal: 'manager_change' },
   { key: 'headquarters_move', label: 'Siège transféré', meaning: 'nouvelle adresse du siège publiée au BODACC : documents, site, signalétique et communication à mettre à jour', signal: 'headquarters_move' },
+  { key: 'business_takeover', label: 'Reprise d’un commerce', meaning: 'fonds de commerce racheté (annonce légale) : un nouveau propriétaire remet souvent tout à son image (enseigne, communication, outils)', signal: 'business_takeover' },
+  { key: 'headcount_growth', label: 'Effectif en hausse', meaning: 'tranche de salariés plus haute au registre : l’équipe grandit, le travail aussi', signal: 'headcount_growth' },
+  { key: 'revenue_growth', label: 'Chiffre d’affaires en hausse', meaning: 'comptes publiés en hausse d’au moins 20 % : plus d’activité et plus de budget', signal: 'revenue_growth' },
+  { key: 'public_contract_won', label: 'Marché public remporté', meaning: 'attribution d’un marché public publiée au BOAMP : du travail à livrer, parfois besoin de renfort ou de sous-traitance', signal: 'public_contract_won' },
   { key: 'branch_opened', label: 'Nouvel établissement', meaning: 'établissement secondaire ouvert il y a moins de six mois (registre officiel)', signal: 'branch_opened' },
   { key: 'website_technology', label: 'Technologie que vous maîtrisez', meaning: 'technologie du site repérée dans son code', signal: 'tech_stack_match' },
   { key: 'website_not_secure', label: 'Site non sécurisé (HTTP)', meaning: 'la page d’accueil répond sans HTTPS', signal: 'website_http_observed' },

@@ -35,6 +35,16 @@ const SIGNAL_ANGLES: { types: string[]; angle: string; because: string }[] = [
     because: 'levée de fonds observée',
   },
   {
+    types: ['public_contract_won'],
+    angle: 'Ils viennent de remporter un marché : proposez-vous en renfort pour les aider à le livrer, avec vos disponibilités.',
+    because: 'marché public remporté (BOAMP)',
+  },
+  {
+    types: ['business_takeover'],
+    angle: 'Ils viennent de reprendre ce commerce : félicitez-les et proposez votre aide pour le remettre à leur image.',
+    because: 'reprise d’un fonds publiée au BODACC',
+  },
+  {
     types: ['manager_change'],
     angle: 'Nouveau dirigeant : présentez-vous simplement et proposez un échange pour connaître ses priorités.',
     because: 'changement de dirigeant publié au BODACC',
@@ -48,6 +58,11 @@ const SIGNAL_ANGLES: { types: string[]; angle: string; because: string }[] = [
     types: ['headquarters_move'],
     angle: 'Ils changent d’adresse : parlez de ce qu’un déménagement oblige à mettre à jour dans votre domaine.',
     because: 'siège transféré (BODACC)',
+  },
+  {
+    types: ['revenue_growth'],
+    angle: 'Leur activité progresse : proposez ce qui les aidera à suivre la croissance, avec un exemple concret.',
+    because: 'chiffre d’affaires en hausse (comptes publiés)',
   },
   {
     types: ['headcount_growth'],
