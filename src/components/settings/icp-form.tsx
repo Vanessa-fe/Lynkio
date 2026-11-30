@@ -30,6 +30,7 @@ import type { IcpProfile } from '@/types'
 import type { RecommendationView, SignalWeightOption } from '@/lib/queries/icp'
 import { SignalAdvisorDialog } from '@/components/settings/signal-advisor-dialog'
 import { groupSignalsForSettings } from '@/lib/constants/signals'
+import { TECH_ONLY_SIGNALS } from '../../../supabase/functions/_shared/signal-capabilities'
 import {
   DETECTABLE_TECHNOLOGIES,
   type DetectableTechnology,
@@ -104,7 +105,15 @@ export function IcpForm({
   const keywords = useWatch({ control, name: 'excludeKeywords' }) ?? []
   const searchKeywords = useWatch({ control, name: 'searchKeywords' }) ?? []
   const isWebDeveloper = professionKey === 'web_developer'
-  const { suggested: suggestedSignals, deep: deepSignals, other: otherSignals } = groupSignalsForSettings(signals)
+  // Signaux techniques (site, logiciels) : un bloc à part, propre au développement web
+  const isTech = (signal: SignalWeightOption) => TECH_ONLY_SIGNALS.includes(signal.key)
+  const { suggested: suggestedSignals, deep: deepSignals, other: groupedOther } = groupSignalsForSettings(
+    signals.filter((signal) => !isTech(signal))
+  )
+  const techSignals = signals
+    .filter((signal) => isTech(signal) && signal.availability === 'available')
+    .sort((a, b) => b.defaultWeight - a.defaultWeight)
+  const otherSignals = groupedOther
   const mainSignals = [...suggestedSignals, ...deepSignals]
   // Signaux à 0 point : ceux repérés seulement par « Approfondir avec Sophie », et les autres
   const otherDeepSignals = otherSignals.filter((signal) => signal.mode === 'deep')
@@ -302,6 +311,15 @@ export function IcpForm({
             <div className="divide-y">{mainSignals.map(renderSignal)}</div>
           ) : (
             <p className="text-sm text-muted-foreground">Aucun signal actif pour l&apos;instant.</p>
+          )}
+
+          {techSignals.length > 0 && (
+            <section className="space-y-2 rounded-lg border p-4" aria-labelledby="signals-tech">
+              <h3 id="signals-tech" className="font-medium">
+                Propres au développement web
+              </h3>
+              <div className="divide-y">{techSignals.map(renderSignal)}</div>
+            </section>
           )}
 
           {otherAutomaticSignals.length > 0 && (
