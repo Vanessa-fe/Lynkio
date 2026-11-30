@@ -15,7 +15,6 @@ import { suggestKeywords } from '@/lib/actions/keyword-suggestions'
 import {
   MAX_SEARCH_KEYWORDS,
   MAX_SIGNAL_WEIGHT,
-  MISSION_DAYS,
   SIZE_FIT_OPTIONS,
   icpSchema,
   sizeCategories,
@@ -30,13 +29,7 @@ import { cn } from '@/lib/utils'
 import type { IcpProfile } from '@/types'
 import type { RecommendationView, SignalWeightOption } from '@/lib/queries/icp'
 import { SignalAdvisorDialog } from '@/components/settings/signal-advisor-dialog'
-import {
-  SIGNAL_STATE_LABELS,
-  SIGNAL_STATE_TONES,
-  groupSignalsForSettings,
-  signalState,
-  type SignalState,
-} from '@/lib/constants/signals'
+import { groupSignalsForSettings } from '@/lib/constants/signals'
 import {
   DETECTABLE_TECHNOLOGIES,
   type DetectableTechnology,
@@ -111,12 +104,8 @@ export function IcpForm({
   const keywords = useWatch({ control, name: 'excludeKeywords' }) ?? []
   const searchKeywords = useWatch({ control, name: 'searchKeywords' }) ?? []
   const isWebDeveloper = professionKey === 'web_developer'
-  const {
-    suggested: suggestedSignals,
-    deep: deepSignals,
-    other: otherSignals,
-    unavailable: unavailableSignals,
-  } = groupSignalsForSettings(signals)
+  const { suggested: suggestedSignals, deep: deepSignals, other: otherSignals } = groupSignalsForSettings(signals)
+  const mainSignals = [...suggestedSignals, ...deepSignals]
   const signalWeights = useWatch({ control, name: 'signalWeights' }) ?? {}
   const detectableSignals = signals.filter((signal) => signal.availability === 'available')
   const hasCustomWeights = detectableSignals.some(
@@ -167,28 +156,23 @@ export function IcpForm({
       render={({ field }) => {
         const value = typeof field.value === 'number' ? field.value : signal.defaultWeight
         const isDefault = value === signal.defaultWeight
-        const state = signalState(signal.availability, value)
+        const hint = signal.recommendation?.why ?? signal.description
 
         return (
-          <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-2 lg:gap-6 py-3 first:pt-0 last:pb-0">
+          <div
+            className={cn(
+              'grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-2 lg:gap-6 py-3 first:pt-0 last:pb-0 transition-opacity',
+              value === 0 && 'opacity-60'
+            )}
+          >
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <Label htmlFor={`weight-${signal.key}`}>{signal.label}</Label>
-                <SignalStateBadge state={state} />
+                {signal.mode === 'deep' && (
+                  <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">Approfondi</span>
+                )}
               </div>
-              {signal.recommendation ? (
-                <p className="text-sm text-muted-foreground">
-                  {signal.recommendation.why}
-                  {signal.recommendation.service && (
-                    <span className="block text-xs mt-0.5">Prestation : {signal.recommendation.service}</span>
-                  )}
-                </p>
-              ) : (
-                signal.description && <p className="text-sm text-muted-foreground">{signal.description}</p>
-              )}
-              {signal.detection && (
-                <p className="text-xs text-muted-foreground mt-1">Détection : {signal.detection}</p>
-              )}
+              {hint && <p className="text-sm text-muted-foreground">{hint}</p>}
             </div>
             <div className="flex items-center gap-3">
               <input
@@ -250,16 +234,6 @@ export function IcpForm({
 
       <Card>
         <CardHeader>
-          <CardTitle>Nom</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Input {...register('name')} disabled={isSaving} className="sm:max-w-md" aria-label="Nom du client idéal" />
-          {errors.name && <p className="text-sm text-destructive mt-2">{errors.name.message}</p>}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
           <CardTitle>Taille des entreprises</CardTitle>
           <CardDescription>Idéale : +{SIZE_FIT_OPTIONS[0].points} points · Acceptée : +{SIZE_FIT_OPTIONS[1].points} points · Hors cible : 0.</CardDescription>
         </CardHeader>
@@ -307,10 +281,7 @@ export function IcpForm({
       <Card>
         <CardHeader>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-            <div className="space-y-1.5">
-              <CardTitle>Signaux d&apos;opportunité</CardTitle>
-              <CardDescription>À 0 point, un signal est inactif.</CardDescription>
-            </div>
+            <CardTitle>Signaux d&apos;opportunité</CardTitle>
             <Button type="button" variant="outline" size="sm" className="shrink-0" onClick={() => setAdvisorOpen(true)}>
               <Sparkles className="mr-2 h-4 w-4" />
               {recommendation ? 'Redemander à Sophie' : 'Demander à Sophie'}
@@ -318,78 +289,22 @@ export function IcpForm({
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          {recommendation ? (
-            <div className="rounded-lg bg-muted px-3 py-2 text-sm">
-              <p>
-                <span className="font-medium">Choisis par Sophie</span> le{' '}
-                {new Date(recommendation.generatedAt).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' })}
-                {recommendation.summary && ` : ${recommendation.summary}`}
-              </p>
-              {recommendation.isStale && (
-                <p className="mt-1 text-amber-700 dark:text-amber-400">
-                  Vos prestations ont changé depuis : redemandez à Sophie pour mettre vos signaux à jour.
-                </p>
-              )}
-            </div>
-          ) : (
-            <p className="text-sm text-muted-foreground">Sophie peut les choisir d&apos;après vos prestations.</p>
+          {recommendation?.isStale && (
+            <p className="text-sm text-amber-700 dark:text-amber-400">
+              Vos prestations ont changé : redemandez à Sophie.
+            </p>
           )}
 
-          <section className="space-y-2" aria-labelledby="signals-suggested">
-            <h3 id="signals-suggested" className="text-sm font-semibold">
-              {recommendation ? 'Personnalisés par Sophie' : 'Signaux de votre métier'}
-            </h3>
-            {suggestedSignals.length > 0 ? (
-              <div className="divide-y">{suggestedSignals.map(renderSignal)}</div>
-            ) : (
-              <p className="text-sm text-muted-foreground">
-                {recommendation
-                  ? 'Aucun des signaux repérés automatiquement ne correspond à vos prestations : vos pistes sont dans l’analyse approfondie.'
-                  : 'Aucun signal repéré automatiquement n’est prévu pour votre métier : vous pouvez en activer un ci-dessous.'}
-              </p>
-            )}
-          </section>
-
-          {deepSignals.length > 0 && (
-            <section className="space-y-2 rounded-lg border p-4" aria-labelledby="signals-deep">
-              <h3 id="signals-deep" className="text-sm font-semibold">
-                Avec une analyse approfondie ({deepSignals.length})
-              </h3>
-              <p className="text-sm text-muted-foreground">Cherchés sur une fiche avec « Approfondir avec Sophie ».</p>
-              <div className="divide-y">{deepSignals.map(renderSignal)}</div>
-            </section>
+          {mainSignals.length > 0 ? (
+            <div className="divide-y">{mainSignals.map(renderSignal)}</div>
+          ) : (
+            <p className="text-sm text-muted-foreground">Aucun signal actif pour l&apos;instant.</p>
           )}
 
           {otherSignals.length > 0 && (
             <details className="rounded-lg border p-4">
-              <summary className="cursor-pointer font-medium">
-                Autres signaux repérés automatiquement ({otherSignals.length})
-              </summary>
-              <p className="text-sm text-muted-foreground mt-2 mb-3">
-                {recommendation
-                  ? 'Sophie ne les a pas retenus pour vos prestations : activez-les si vous pensez qu’ils comptent.'
-                  : 'Sans points par défaut pour votre métier : activez-les s’ils comptent pour vos prestations.'}
-              </p>
-              <div className="divide-y">{otherSignals.map(renderSignal)}</div>
-            </details>
-          )}
-          {unavailableSignals.length > 0 && (
-            <details className="rounded-lg border p-4">
-              <summary className="cursor-pointer font-medium">
-                Pas encore détectables ({unavailableSignals.length})
-              </summary>
-              <p className="text-sm text-muted-foreground mt-2 mb-3">Pas encore repérables : aucun point pour l&apos;instant.</p>
-              <ul className="divide-y">
-                {unavailableSignals.map((signal) => (
-                  <li key={signal.key} className="py-3 first:pt-0 last:pb-0">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-medium">{signal.label}</span>
-                      <SignalStateBadge state="unavailable" />
-                    </div>
-                    {signal.description && <p className="text-sm text-muted-foreground">{signal.description}</p>}
-                  </li>
-                ))}
-              </ul>
+              <summary className="cursor-pointer font-medium">Autres signaux ({otherSignals.length})</summary>
+              <div className="divide-y mt-3">{otherSignals.map(renderSignal)}</div>
             </details>
           )}
           {errors.signalWeights && (
@@ -415,7 +330,7 @@ export function IcpForm({
       <Card>
         <CardHeader>
           <CardTitle>Votre tarif</CardTitle>
-          <CardDescription>Une mission de {MISSION_DAYS} jours ne doit pas dépasser 4 % du chiffre d&apos;affaires.</CardDescription>
+          <CardDescription>Pour écarter les entreprises trop petites pour vos tarifs.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-2 sm:max-w-xs">
           <Label htmlFor="dayRate">Tarif journalier moyen (€ HT)</Label>
@@ -495,13 +410,11 @@ export function IcpForm({
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Comment le score est calculé</CardTitle>
-          <CardDescription>Sur 100 points.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ul className="list-disc space-y-1.5 pl-5 text-sm marker:text-primary">
+      <details className="px-1 text-sm">
+        <summary className="cursor-pointer text-muted-foreground hover:text-foreground">
+          Comment le score sur 100 est calculé ?
+        </summary>
+        <ul className="mt-3 list-disc space-y-1.5 pl-5 marker:text-primary">
             <li>
               <span className="font-medium">Adéquation · 50 points</span> : secteur, taille, zone, ancienneté
             </li>
@@ -516,26 +429,17 @@ export function IcpForm({
             <li>
               <span className="font-medium">Joignabilité · 5 points</span> : décideur 2, e-mail 2, site web 1
             </li>
-          </ul>
-        </CardContent>
-      </Card>
+        </ul>
+      </details>
 
-      <div className="sticky bottom-20 md:bottom-4 z-10 flex items-center gap-3 rounded-lg border bg-background/95 p-3 shadow-sm backdrop-blur">
-        <Button type="submit" disabled={isSaving || !isDirty}>
-          {isSaving ? 'Enregistrement et recalcul...' : 'Enregistrer'}
-        </Button>
-        <p className="text-xs sm:text-sm text-muted-foreground">
-          {isDirty ? 'Non enregistré : les scores seront recalculés à l\'enregistrement.' : 'Aucune modification.'}
-        </p>
-      </div>
+      {(isDirty || isSaving) && (
+        <div className="sticky bottom-20 md:bottom-4 z-10 flex items-center gap-3 rounded-lg border bg-background/95 p-3 shadow-sm backdrop-blur">
+          <Button type="submit" disabled={isSaving}>
+            {isSaving ? 'Enregistrement et recalcul...' : 'Enregistrer'}
+          </Button>
+          <p className="text-xs sm:text-sm text-muted-foreground">Modifications non enregistrées.</p>
+        </div>
+      )}
     </form>
-  )
-}
-
-function SignalStateBadge({ state }: { state: SignalState }) {
-  return (
-    <span className={cn('rounded-full px-2 py-0.5 text-xs font-medium', SIGNAL_STATE_TONES[state])}>
-      {SIGNAL_STATE_LABELS[state]}
-    </span>
   )
 }
