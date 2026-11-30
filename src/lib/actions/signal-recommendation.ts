@@ -7,6 +7,7 @@ import { readOffer } from '@/lib/validations/offer'
 import {
   capabilityForSignal,
   recommendedWeights,
+  opportunityEventsFor,
   sanitizeRecommendedEvents,
   servicesFingerprint,
   type SignalRecommendation,
@@ -36,7 +37,7 @@ export async function saveSignalRecommendation(draft: RecommendationDraft): Prom
   const supabase = await createClient()
   const { data: icp, error: icpError } = await supabase
     .from('icp_profiles')
-    .select('id, criteria')
+    .select('id, criteria, profession_key')
     .eq('user_id', user.id)
     .eq('is_active', true)
     .order('created_at')
@@ -46,9 +47,11 @@ export async function saveSignalRecommendation(draft: RecommendationDraft): Prom
 
   const services = readOffer(icp.criteria).services
   const pitch = typeof draft.pitch === 'string' ? draft.pitch.replace(/[<>]/g, ' ').trim().slice(0, 600) : ''
+  const { data: profile } = await supabase.from('user_profiles').select('profession_key').eq('id', user.id).maybeSingle()
   const events = sanitizeRecommendedEvents(
     draft.events,
-    services.map((service) => service.name)
+    services.map((service) => service.name),
+    opportunityEventsFor(icp.profession_key ?? profile?.profession_key ?? null)
   )
   if (events.length === 0) return { success: false, error: 'Recommandation vide : demandez-en une nouvelle à Sophie' }
 

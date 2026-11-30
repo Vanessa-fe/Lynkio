@@ -5,6 +5,7 @@ import { signalAvailability, type SignalAvailability } from '@/lib/constants/sig
 import { readOffer } from '@/lib/validations/offer'
 import {
   TECH_ONLY_SIGNALS,
+  techSignalsAllowed,
   capabilityForSignal,
   opportunityEvent,
   readSignalRecommendation,
@@ -122,12 +123,8 @@ export async function getIcpSettings(): Promise<{
         ...detectability(type.key, type.availability),
       }
     })
-    // Signaux techniques : seulement pour les développeurs web, ou s'ils rapportent des points
-    .filter((signal) => {
-      if (!TECH_ONLY_SIGNALS.includes(signal.key) || professionKey === 'web_developer') return true
-      const override = (icp.signal_weights as Record<string, unknown> | null)?.[signal.key]
-      return signal.defaultWeight > 0 || (typeof override === 'number' && override > 0)
-    })
+    // Signaux techniques : seulement pour les développeurs web
+    .filter((signal) => !TECH_ONLY_SIGNALS.includes(signal.key) || techSignalsAllowed(professionKey))
     // Les signaux mis en avant d'abord, les plus importants en haut
     .sort((a, b) => Number(b.isSuggested) - Number(a.isSuggested) || b.defaultWeight - a.defaultWeight)
 

@@ -18,7 +18,7 @@ import { UserFacingError } from '../_shared/errors.ts'
 import {
   MAX_RECOMMENDED_EVENTS,
   MAX_RECOMMENDED_WEIGHT,
-  OPPORTUNITY_EVENTS,
+  opportunityEventsFor,
   sanitizeRecommendedEvents,
 } from '../_shared/signal-capabilities.ts'
 
@@ -117,13 +117,13 @@ Deno.serve(async (request) => {
     const [{ data: icp }, { data: profile }] = await Promise.all([
       supabase
         .from('icp_profiles')
-        .select('criteria')
+        .select('criteria, profession_key')
         .eq('user_id', user.id)
         .eq('is_active', true)
         .order('created_at')
         .limit(1)
         .maybeSingle(),
-      supabase.from('user_profiles').select('profession:professions(label)').eq('id', user.id).maybeSingle(),
+      supabase.from('user_profiles').select('profession_key, profession:professions(label)').eq('id', user.id).maybeSingle(),
     ])
     if (!icp) throw new UserFacingError('Choisissez d’abord votre métier : votre client idéal n’est pas encore créé')
 
@@ -135,6 +135,8 @@ Deno.serve(async (request) => {
     }
     const technologies = strings((icp.criteria as { tech_stack?: unknown } | null)?.tech_stack).slice(0, 10)
     const profession = (profile?.profession as { label?: string } | null)?.label ?? null
+    // Signaux techniques (site, logiciels) : seulement pour les développeurs web
+    const catalog = opportunityEventsFor(icp.profession_key ?? profile?.profession_key ?? null)
 
     const access = await loadAiAccess(admin, user.id, 'assistant')
     const { data: allowed, error: limitError } = await supabase.rpc('hit_my_rate_limit', {
@@ -145,7 +147,7 @@ Deno.serve(async (request) => {
     if (limitError) throw limitError
     if (!allowed) throw new UserFacingError('Limite atteinte : 10 recommandations par jour. Réessayez demain.')
 
-    const eventKeys = OPPORTUNITY_EVENTS.map((event) => event.key)
+    const eventKeys = catalog.map((event) => event.key)
     const serviceNames = services.map((service) => service.name)
     const schema = {
       type: 'object',
@@ -173,7 +175,7 @@ Deno.serve(async (request) => {
     }
 
     const prompt = [
-      `## Événements autorisés (clé : sens)\n${OPPORTUNITY_EVENTS.map((event) => `${event.key} : ${event.label} (${event.meaning})`).join('\n')}`,
+      `## Événements autorisés (clé : sens)\n${catalog.map((event) => `${event.key} : ${event.label} (${event.meaning})`).join('\n')}`,
       `## Profil\n<profil>\nMétier déclaré : ${profession ?? 'non précisé'}\n${
         services.length > 0
           ? `Prestations :\n${services.map((service) => `- ${service.name}${service.description ? ` : ${service.description}` : ''}`).join('\n')}`
@@ -202,7 +204,7 @@ Deno.serve(async (request) => {
     }
 
     // Deuxième filtre, quoi qu'ait répondu l'IA : événements du catalogue, prestations connues, points bornés
-    const events = sanitizeRecommendedEvents(parsed.events, serviceNames)
+    const events = sanitizeRecommendedEvents(parsed.events, serviceNames, catalog)
     if (events.length === 0) {
       throw new UserFacingError('Sophie n’a trouvé aucun événement assez lié à vos prestations : précisez ce que vous vendez')
     }
