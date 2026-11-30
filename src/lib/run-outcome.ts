@@ -30,6 +30,7 @@ const SOURCE_LABELS: Record<string, string> = {
   recent_creations: 'Créations récentes',
   tech_users: 'Recherche par technologie',
   profile_search: 'Vos recherches',
+  company_watch: 'Veille de vos entreprises',
 }
 
 type Details = {

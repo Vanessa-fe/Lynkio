@@ -82,12 +82,16 @@ test('le code cité existe', () => {
 
 test('outils de lecture', () => {
   assert.equal(capabilityForSignal('recently_created')?.id, 'bodacc_creations')
+  assert.equal(capabilityForSignal('manager_change')?.id, 'bodacc_company_changes')
+  assert.equal(capabilityForSignal('branch_opened')?.id, 'registry_establishments')
   assert.equal(capabilityForSignal('funding_round')?.id, 'company_web_research')
   assert.equal(capabilityForSignal('slow_website'), undefined)
   assert.equal(capabilityForSignal('job_posting_dev'), undefined)
   assert.deepEqual(signalCapabilityIds().sort(), [
+    'bodacc_company_changes',
     'bodacc_creations',
     'company_web_research',
+    'registry_establishments',
     'site_technical_protocol',
     'site_technical_stack',
   ])
@@ -95,6 +99,7 @@ test('outils de lecture', () => {
 
 test('détection : automatique, approfondie ou aucune ; chaque événement a un détecteur', () => {
   assert.equal(signalDetection('recently_created'), 'automatic')
+  assert.equal(signalDetection('headquarters_move'), 'automatic')
   assert.equal(signalDetection('product_launch'), 'deep')
   assert.equal(signalDetection('slow_website'), null)
   for (const event of OPPORTUNITY_EVENTS) assert.ok(event.signal && signalDetection(event.signal), event.key)

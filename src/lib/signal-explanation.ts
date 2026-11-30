@@ -53,6 +53,9 @@ const TECHNOLOGY_NAMES: Record<string, string> = {
 // Pistes prudentes par défaut, quand ni Sophie ni l'analyse approfondie n'en donnent
 const DEFAULT_LEADS: Record<string, string> = {
   recently_created: 'Une entreprise qui démarre a souvent beaucoup à mettre en place : c’est un moment où elle peut chercher des prestataires.',
+  manager_change: 'Un nouveau dirigeant revoit souvent ses prestataires et ses priorités : c’est le bon moment pour se présenter.',
+  headquarters_move: 'Une nouvelle adresse oblige à mettre à jour documents, site et communication : il peut chercher de l’aide.',
+  branch_opened: 'Un nouvel établissement demande souvent de l’aide pour s’installer et se faire connaître.',
   tech_stack_match: 'Vous maîtrisez cette technologie : vous pourriez faire évoluer son site sans repartir de zéro.',
   website_http_observed: 'Un site non sécurisé peut être une occasion de proposer une mise à jour, à aborder avec tact.',
 }
@@ -79,6 +82,16 @@ export function explainSignal(
     fact = date
       ? `Cette entreprise a été créée ${elapsed(date, now)} (annonce légale du ${frenchDate(date)}).`
       : 'Cette entreprise a été créée il y a moins d’un an (annonce légale).'
+  } else if (signal.signal_type === 'manager_change') {
+    const role = text(evidence.role)
+    const what = role ? `Nouveau ${role} nommé` : 'Changement de dirigeant'
+    fact = `${what}, publié au BODACC${eventDate ? ` le ${frenchDate(eventDate)}` : ''}.`
+  } else if (signal.signal_type === 'headquarters_move') {
+    const city = text(evidence.ville)
+    fact = `Siège transféré${city ? ` à ${city}` : ''}${eventDate ? `, annonce légale du ${frenchDate(eventDate)}` : ''}.`
+  } else if (signal.signal_type === 'branch_opened') {
+    const city = text(evidence.ville)
+    fact = `Nouvel établissement${city ? ` à ${city}` : ''}${eventDate ? `, ouvert le ${frenchDate(eventDate)}` : ''} (registre officiel).`
   } else if (signal.signal_type === 'tech_stack_match') {
     const technologies = Array.isArray(evidence.technologies)
       ? evidence.technologies.map((item) => TECHNOLOGY_NAMES[String(item)] ?? String(item))

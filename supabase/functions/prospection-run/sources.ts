@@ -197,6 +197,59 @@ async function searchRegistryRaw(params: Record<string, string>): Promise<Regist
   return {}
 }
 
+/**
+ * Annonces « Modifications diverses » et immatriculations (transfert de siège) d'une entreprise,
+ * publiées depuis `since`, de la plus récente à la plus ancienne.
+ */
+export type BodaccChange = {
+  id: string
+  dateparution: string
+  familleavis: string
+  url_complete: string | null
+  modificationsgenerales: string | null
+  acte: string | null
+  listepersonnes: string | null
+}
+
+export async function fetchBodaccChanges(siren: string, since: string): Promise<BodaccChange[]> {
+  const params = new URLSearchParams({
+    where: [`registre="${siren}"`, 'familleavis in ("modification","immatriculation")', `dateparution >= date'${since}'`].join(' and '),
+    order_by: 'dateparution desc, id desc',
+    limit: '20',
+    select: 'id,dateparution,familleavis,url_complete,modificationsgenerales,acte,listepersonnes',
+  })
+  const response = await fetch(`${BODACC_URL}?${params}`, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
+  if (!response.ok) throw new Error(`BODACC indisponible (HTTP ${response.status})`)
+  const body = (await response.json()) as { results?: BodaccChange[] }
+  return body.results ?? []
+}
+
+export type RegistryEstablishment = {
+  siret: string
+  date_creation: string | null
+  est_siege: boolean | null
+  etat_administratif: string | null
+  libelle_commune: string | null
+  liste_enseignes?: string[] | null
+  nom_commercial?: string | null
+}
+
+/**
+ * Établissements d'une entreprise d'après le registre. L'API ne les liste pas pour une recherche par
+ * SIREN : on cherche par nom, puis on garde le résultat qui a le bon SIREN (rien sinon).
+ */
+export async function fetchRegistryEstablishments(
+  siren: string,
+  name: string
+): Promise<{ company: RegistryCompany; establishments: RegistryEstablishment[] } | null> {
+  const body = await searchRegistryRaw({ q: name, per_page: '10', limite_matching_etablissements: '100' })
+  const company = (body.results ?? []).find((result) => result.siren === siren) as
+    | (RegistryCompany & { matching_etablissements?: RegistryEstablishment[] })
+    | undefined
+  if (!company) return null
+  return { company, establishments: company.matching_etablissements ?? [] }
+}
+
 async function searchRegistry(params: Record<string, string>): Promise<RegistryCompany[]> {
   return (await searchRegistryRaw(params)).results ?? []
 }

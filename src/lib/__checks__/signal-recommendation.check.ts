@@ -13,7 +13,7 @@ import {
   servicesFingerprint,
 } from '../../../supabase/functions/_shared/signal-capabilities.ts'
 
-const DETECTABLE = ['recently_created', 'tech_stack_match', 'website_http_observed']
+const DETECTABLE = ['recently_created', 'manager_change', 'headquarters_move', 'branch_opened', 'tech_stack_match', 'website_http_observed']
 
 test('catalogue : clés uniques ; un événement détectable correspond à un signal disponible et à une capacité', () => {
   const keys = OPPORTUNITY_EVENTS.map((event) => event.key)
@@ -73,7 +73,14 @@ test('points recommandés : 0 pour les signaux non retenus, rien pour les pistes
     ],
     DETECTABLE
   )
-  assert.deepEqual(weights, { recently_created: 40, tech_stack_match: 0, website_http_observed: 0 })
+  assert.deepEqual(weights, {
+    recently_created: 40,
+    manager_change: 0,
+    headquarters_move: 0,
+    branch_opened: 0,
+    tech_stack_match: 0,
+    website_http_observed: 0,
+  })
 })
 
 test('un signal qui n’est plus détectable ne reçoit pas de points', () => {

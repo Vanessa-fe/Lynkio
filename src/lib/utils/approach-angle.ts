@@ -35,6 +35,21 @@ const SIGNAL_ANGLES: { types: string[]; angle: string; because: string }[] = [
     because: 'levée de fonds observée',
   },
   {
+    types: ['manager_change'],
+    angle: 'Nouveau dirigeant : présentez-vous simplement et proposez un échange pour connaître ses priorités.',
+    because: 'changement de dirigeant publié au BODACC',
+  },
+  {
+    types: ['branch_opened', 'new_establishment'],
+    angle: 'Ils ouvrent un nouveau lieu : proposez votre aide pour bien démarrer cette ouverture.',
+    because: 'nouvel établissement',
+  },
+  {
+    types: ['headquarters_move'],
+    angle: 'Ils changent d’adresse : parlez de ce qu’un déménagement oblige à mettre à jour dans votre domaine.',
+    because: 'siège transféré (BODACC)',
+  },
+  {
     types: ['headcount_growth'],
     angle: 'L’équipe s’agrandit : proposez de les soulager sur ce qu’ils n’ont pas encore le temps de faire en interne.',
     because: 'effectif en croissance',
