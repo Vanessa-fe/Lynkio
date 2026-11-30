@@ -391,10 +391,22 @@ export const OPPORTUNITY_EVENTS: readonly OpportunityEvent[] = [
 ]
 
 /**
- * Signaux propres au développement web (technique du site, logiciels) : montrés dans les réglages
- * seulement aux développeurs web, ou à quelqu'un qui leur a donné des points (Sophie ou à la main).
+ * Signaux propres au développement web (technique du site, logiciels) : réservés aux développeurs
+ * web. Jamais montrés ni proposés par Sophie à un autre métier (graphiste, recruteur, rédacteur…).
  */
 export const TECH_ONLY_SIGNALS: readonly string[] = ['tech_stack_match', 'website_http_observed', 'digital_transformation', 'software_change']
+
+/** Le métier a-t-il droit aux signaux techniques ? Seul le développement web */
+export function techSignalsAllowed(professionKey: string | null | undefined): boolean {
+  return professionKey === 'web_developer'
+}
+
+/** Événements que Sophie peut proposer à ce métier (sans les signaux techniques hors développement web) */
+export function opportunityEventsFor(professionKey: string | null | undefined): OpportunityEvent[] {
+  return OPPORTUNITY_EVENTS.filter(
+    (event) => techSignalsAllowed(professionKey) || !event.signal || !TECH_ONLY_SIGNALS.includes(event.signal)
+  )
+}
 
 /** Au plus autant d'événements recommandés : l'écran reste simple */
 export const MAX_RECOMMENDED_EVENTS = 8
@@ -475,7 +487,12 @@ export function matchService(raw: string, serviceNames: string[]): string {
  * Filtre la réponse de l'IA (ou un brouillon renvoyé par le navigateur) : seuls les événements du
  * catalogue, les prestations de l'utilisateur et des points entiers dans les bornes passent.
  */
-export function sanitizeRecommendedEvents(raw: unknown, serviceNames: string[]): RecommendedEvent[] {
+export function sanitizeRecommendedEvents(
+  raw: unknown,
+  serviceNames: string[],
+  allowed: readonly OpportunityEvent[] = OPPORTUNITY_EVENTS
+): RecommendedEvent[] {
+  const allowedKeys = new Set(allowed.map((event) => event.key))
   const items = Array.isArray(raw) ? raw : []
   const seen = new Set<string>()
   const events: RecommendedEvent[] = []
@@ -483,7 +500,7 @@ export function sanitizeRecommendedEvents(raw: unknown, serviceNames: string[]):
     if (!item || typeof item !== 'object') continue
     const value = item as Record<string, unknown>
     const key = typeof value.event === 'string' ? value.event : ''
-    if (!opportunityEvent(key) || seen.has(key)) continue
+    if (!allowedKeys.has(key) || seen.has(key)) continue
     const why = cleanText(value.why, 240)
     if (!why) continue
     const service = matchService(cleanText(value.service, 300), serviceNames)

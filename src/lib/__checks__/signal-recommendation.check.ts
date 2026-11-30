@@ -11,6 +11,8 @@ import {
   recommendedWeights,
   sanitizeRecommendedEvents,
   servicesFingerprint,
+  opportunityEventsFor,
+  techSignalsAllowed,
 } from '../../../supabase/functions/_shared/signal-capabilities.ts'
 
 const DETECTABLE = ['recently_created', 'manager_change', 'headquarters_move', 'branch_opened', 'business_takeover', 'headcount_growth', 'revenue_growth', 'public_contract_won', 'tech_stack_match', 'website_http_observed']
@@ -115,4 +117,19 @@ test('lecture prudente de la recommandation enregistrée', () => {
   assert.ok(read)
   assert.deepEqual(read.events.map((event) => event.event), ['company_creation'])
   assert.deepEqual(read.weights, { recently_created: 20 })
+})
+
+test('signaux techniques : jamais proposés à un graphiste ou un recruteur, seulement au développement web', () => {
+  const tech = ['website_technology', 'website_not_secure', 'digital_transformation', 'software_change']
+  for (const profession of ['designer', 'admin_assistant', 'marketing_communication', 'other', null]) {
+    assert.equal(techSignalsAllowed(profession), false)
+    const keys = opportunityEventsFor(profession).map((event) => event.key)
+    for (const key of tech) assert.ok(!keys.includes(key), `${profession} : ${key}`)
+    assert.ok(keys.includes('company_creation'))
+  }
+  assert.equal(techSignalsAllowed('web_developer'), true)
+  assert.equal(opportunityEventsFor('web_developer').length, OPPORTUNITY_EVENTS.length)
+  // Même si l'IA ou le navigateur renvoie un signal technique, il est écarté
+  const raw = [{ event: 'website_technology', service: '', why: 'r', weight: 30 }, { event: 'company_creation', service: '', why: 'r', weight: 20 }]
+  assert.deepEqual(sanitizeRecommendedEvents(raw, [], opportunityEventsFor('designer')).map((event) => event.event), ['company_creation'])
 })

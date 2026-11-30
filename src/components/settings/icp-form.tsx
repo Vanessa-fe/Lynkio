@@ -313,7 +313,7 @@ export function IcpForm({
             <p className="text-sm text-muted-foreground">Aucun signal actif pour l&apos;instant.</p>
           )}
 
-          {techSignals.length > 0 && (
+          {isWebDeveloper && techSignals.length > 0 && (
             <section className="space-y-2 rounded-lg border p-4" aria-labelledby="signals-tech">
               <h3 id="signals-tech" className="font-medium">
                 Propres au développement web
