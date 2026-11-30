@@ -84,14 +84,18 @@ test('outils de lecture', () => {
   assert.equal(capabilityForSignal('recently_created')?.id, 'bodacc_creations')
   assert.equal(capabilityForSignal('manager_change')?.id, 'bodacc_company_changes')
   assert.equal(capabilityForSignal('branch_opened')?.id, 'registry_establishments')
+  assert.equal(capabilityForSignal('business_takeover')?.id, 'bodacc_takeovers')
   assert.equal(capabilityForSignal('funding_round')?.id, 'company_web_research')
   assert.equal(capabilityForSignal('slow_website'), undefined)
   assert.equal(capabilityForSignal('job_posting_dev'), undefined)
   assert.deepEqual(signalCapabilityIds().sort(), [
+    'boamp_awards',
     'bodacc_company_changes',
     'bodacc_creations',
+    'bodacc_takeovers',
     'company_web_research',
     'registry_establishments',
+    'registry_growth',
     'site_technical_protocol',
     'site_technical_stack',
   ])

@@ -29,6 +29,7 @@ type RunDetails = {
 const SOURCE_LABELS: Record<string, string> = {
   job_postings: 'Offres d\'emploi',
   recent_creations: 'Créations récentes',
+  recent_takeovers: 'Commerces repris',
   tech_users: 'Recherche par technologie',
   profile_search: 'Vos recherches par profil',
   company_watch: 'Veille de vos entreprises',

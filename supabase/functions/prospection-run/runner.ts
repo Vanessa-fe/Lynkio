@@ -13,6 +13,7 @@ import {
   type SourceStats,
 } from './context.ts'
 import { detectRecentCreations } from './detect-recent-creations.ts'
+import { detectRecentTakeovers } from './detect-takeovers.ts'
 import { detectProfileMatches } from './detect-profile.ts'
 import { watchCompanyEvents } from './detect-company-events.ts'
 import { UNIQUE_VIOLATION } from './store.ts'
@@ -25,7 +26,7 @@ const NOTHING_TO_RUN =
 // Ordre de passage : la source la plus utile consomme le quota en premier
 const DETECTORS: {
   key: SourceKey
-  cursorColumn: 'job_postings_cursor' | 'bodacc_cursor' | null
+  cursorColumn: 'job_postings_cursor' | 'bodacc_cursor' | 'bodacc_takeovers_cursor' | null
   detect: (
     admin: SupabaseClient,
     settings: Settings,
@@ -36,8 +37,11 @@ const DETECTORS: {
   // Les offres d'emploi France Travail (job_postings) ne sont plus utilisées depuis le 13/11/2026 :
   // leur détecteur a été retiré (00065) ; la clé reste connue pour lire l'historique des passages.
   // Recherches enregistrées (curseur dans chaque recherche) : rien à faire si l'utilisateur n'en a pas
-  { key: 'profile_search', cursorColumn: null, detect: detectProfileMatches },
+  // Sources BODACC cochées d'abord, chacune avec sa part du quota (annonces du jour, à ne pas
+  // manquer) ; les recherches par profil prennent ensuite tout ce qui reste.
   { key: 'recent_creations', cursorColumn: 'bodacc_cursor', detect: detectRecentCreations },
+  { key: 'recent_takeovers', cursorColumn: 'bodacc_takeovers_cursor', detect: detectRecentTakeovers },
+  { key: 'profile_search', cursorColumn: null, detect: detectProfileMatches },
   // La recherche par technologie (tech_users) a été retirée le 19/11/2026 : la clé reste connue
   // pour lire l'historique des passages.
 ]
@@ -114,6 +118,7 @@ export async function runProspection(
     const sources: SourceKey[] = only ?? [...settings.sources.filter((source) => source !== 'tech_users'), 'profile_search']
     const disabled = await loadDisabledConnectors(admin)
 
+    const active = DETECTORS.filter((detector) => sources.includes(detector.key) && !disabled.has(detector.key))
     for (const detector of DETECTORS) {
       if (!sources.includes(detector.key)) continue
 
@@ -126,7 +131,13 @@ export async function runProspection(
       }
 
       try {
-        const { stats, cursor } = await detector.detect(admin, settings, context, budget)
+        // Part équitable du quota restant (la dernière source prend tout ce qui reste) ;
+        // ce qu'une source n'utilise pas revient aux suivantes
+        const left = active.length - active.indexOf(detector)
+        const share: Budget = { remaining: Math.ceil(budget.remaining / Math.max(left, 1)) }
+        const granted = share.remaining
+        const { stats, cursor } = await detector.detect(admin, settings, context, share)
+        budget.remaining -= granted - share.remaining
         // Pas de recherche enregistrée : rien à montrer dans l'historique
         const idle = stats.seen === 0 && stats.skipped === 0 && !stats.error
         if (detector.key === 'profile_search' && idle && !only) continue
@@ -212,7 +223,7 @@ async function loadDisabledConnectors(admin: SupabaseClient): Promise<Map<string
 async function loadSettings(admin: SupabaseClient, userId: string): Promise<Settings> {
   const { data, error } = await admin
     .from('prospection_settings')
-    .select('departments, excluded_naf_sections, accepted_intermediaries, max_companies_per_run, sources, bodacc_cursor, job_postings_cursor')
+    .select('departments, excluded_naf_sections, accepted_intermediaries, max_companies_per_run, sources, bodacc_cursor, bodacc_takeovers_cursor, job_postings_cursor')
     .eq('user_id', userId)
     .maybeSingle()
 

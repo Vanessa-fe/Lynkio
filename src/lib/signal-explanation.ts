@@ -55,6 +55,10 @@ const DEFAULT_LEADS: Record<string, string> = {
   recently_created: 'Une entreprise qui démarre a souvent beaucoup à mettre en place : c’est un moment où elle peut chercher des prestataires.',
   manager_change: 'Un nouveau dirigeant revoit souvent ses prestataires et ses priorités : c’est le bon moment pour se présenter.',
   headquarters_move: 'Une nouvelle adresse oblige à mettre à jour documents, site et communication : il peut chercher de l’aide.',
+  headcount_growth: 'Une équipe qui grandit a plus de travail que de bras : un renfort extérieur peut tomber à pic.',
+  revenue_growth: 'Une activité en hausse donne souvent du budget pour se faire aider et se structurer.',
+  public_contract_won: 'Un marché gagné, c’est du travail à livrer vite : c’est le moment de proposer votre renfort.',
+  business_takeover: 'Un nouveau propriétaire remet souvent tout à son image : enseigne, communication, outils. C’est le moment de se présenter.',
   branch_opened: 'Un nouvel établissement demande souvent de l’aide pour s’installer et se faire connaître.',
   tech_stack_match: 'Vous maîtrisez cette technologie : vous pourriez faire évoluer son site sans repartir de zéro.',
   website_http_observed: 'Un site non sécurisé peut être une occasion de proposer une mise à jour, à aborder avec tact.',
@@ -89,6 +93,26 @@ export function explainSignal(
   } else if (signal.signal_type === 'headquarters_move') {
     const city = text(evidence.ville)
     fact = `Siège transféré${city ? ` à ${city}` : ''}${eventDate ? `, annonce légale du ${frenchDate(eventDate)}` : ''}.`
+  } else if (signal.signal_type === 'headcount_growth') {
+    const before = text(evidence.avant)
+    const after = text(evidence.apres)
+    fact = before && after
+      ? `Effectif passé de ${before} à ${after}, d’après le registre${text(evidence.annee) ? ` (données ${text(evidence.annee)})` : ''}.`
+      : 'Effectif en hausse d’après le registre.'
+  } else if (signal.signal_type === 'revenue_growth') {
+    const percent = typeof evidence.percent === 'number' ? evidence.percent : null
+    fact = percent != null && evidence.fromYear && evidence.toYear
+      ? `Chiffre d’affaires en hausse de ${percent} % entre ${String(evidence.fromYear)} et ${String(evidence.toYear)} (comptes publiés).`
+      : 'Chiffre d’affaires en hausse (comptes publiés).'
+  } else if (signal.signal_type === 'public_contract_won') {
+    const subject = text(evidence.objet)
+    const buyer = text(evidence.acheteur)
+    fact = `Marché public remporté${subject ? ` : « ${subject.length > 100 ? `${subject.slice(0, 100).trim()}…` : subject} »` : ''}${buyer ? ` pour ${buyer}` : ''}${eventDate ? `, publié au BOAMP le ${frenchDate(eventDate)}` : ''}.`
+  } else if (signal.signal_type === 'business_takeover') {
+    const city = text(evidence.ville)
+    const activity = text(evidence.activite).replace(/^un fonds de commerce d[e']\s*/i, '').replace(/[.;,]\s*$/, '')
+    const what = activity ? `Fonds repris (${activity.length > 90 ? `${activity.slice(0, 90).trim()}…` : activity})` : 'Fonds de commerce repris'
+    fact = `${what}${city ? ` à ${city}` : ''}${eventDate ? `, annonce légale du ${frenchDate(eventDate)}` : ''}.`
   } else if (signal.signal_type === 'branch_opened') {
     const city = text(evidence.ville)
     fact = `Nouvel établissement${city ? ` à ${city}` : ''}${eventDate ? `, ouvert le ${frenchDate(eventDate)}` : ''} (registre officiel).`

@@ -128,6 +128,29 @@ export async function fetchBodaccCreations(
   return { total: body.total_count, records: body.results ?? [] }
 }
 
+/**
+ * Ventes et cessions publiées depuis `since` dans les départements donnés (reprises de commerces),
+ * de la plus récente à la plus ancienne. Le tri entre achat, apport et fusion est fait par l'appelant.
+ */
+export async function fetchBodaccSales(
+  departments: string[],
+  since: string,
+  offset: number
+): Promise<{ total: number; records: BodaccCreation[] }> {
+  const departmentList = departments.map((code) => `"${code}"`).join(',')
+  const params = new URLSearchParams({
+    where: ['familleavis="vente"', `numerodepartement in (${departmentList})`, `dateparution >= date'${since}'`].join(' and '),
+    order_by: 'dateparution desc, id desc',
+    limit: String(BODACC_PAGE_SIZE),
+    offset: String(offset),
+    select: 'id,dateparution,numerodepartement,registre,commercant,ville,cp,url_complete,listepersonnes,listeetablissements,acte',
+  })
+  const response = await fetch(`${BODACC_URL}?${params}`, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
+  if (!response.ok) throw new Error(`BODACC indisponible (HTTP ${response.status})`)
+  const body = (await response.json()) as { total_count: number; results: BodaccCreation[] }
+  return { total: body.total_count, records: body.results ?? [] }
+}
+
 export type CompanyDirector = {
   nom?: string
   prenoms?: string
@@ -157,6 +180,7 @@ export type RegistryCompany = {
   // Comptes publiés, par année : { "2024": { ca, resultat_net } } (0 ou null si confidentiels)
   finances?: Record<string, { ca?: number | null; resultat_net?: number | null }> | null
   siege?: {
+    siret?: string | null
     code_postal?: string | null
     libelle_commune?: string | null
     nom_commercial?: string | null
@@ -209,14 +233,15 @@ export type BodaccChange = {
   modificationsgenerales: string | null
   acte: string | null
   listepersonnes: string | null
+  listeetablissements: string | null
 }
 
 export async function fetchBodaccChanges(siren: string, since: string): Promise<BodaccChange[]> {
   const params = new URLSearchParams({
-    where: [`registre="${siren}"`, 'familleavis in ("modification","immatriculation")', `dateparution >= date'${since}'`].join(' and '),
+    where: [`registre="${siren}"`, 'familleavis in ("modification","immatriculation","vente")', `dateparution >= date'${since}'`].join(' and '),
     order_by: 'dateparution desc, id desc',
     limit: '20',
-    select: 'id,dateparution,familleavis,url_complete,modificationsgenerales,acte,listepersonnes',
+    select: 'id,dateparution,familleavis,url_complete,modificationsgenerales,acte,listepersonnes,listeetablissements',
   })
   const response = await fetch(`${BODACC_URL}?${params}`, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
   if (!response.ok) throw new Error(`BODACC indisponible (HTTP ${response.status})`)
@@ -248,6 +273,31 @@ export async function fetchRegistryEstablishments(
     | undefined
   if (!company) return null
   return { company, establishments: company.matching_etablissements ?? [] }
+}
+
+const BOAMP_URL = 'https://boamp-datadila.opendatasoft.com/api/explore/v2.1/catalog/datasets/boamp/records'
+
+export type BoampAward = {
+  idweb: string
+  dateparution: string
+  objet: string | null
+  nomacheteur: string | null
+  titulaire: string[] | null
+  url_avis: string | null
+}
+
+/** Avis d'attribution (résultats de marché) du BOAMP qui citent ce SIRET, depuis `since` */
+export async function fetchBoampAwards(siret: string, since: string): Promise<BoampAward[]> {
+  const params = new URLSearchParams({
+    where: [`search(donnees, "${siret}")`, 'nature="ATTRIBUTION"', `dateparution >= date'${since}'`].join(' and '),
+    order_by: 'dateparution desc',
+    limit: '10',
+    select: 'idweb,dateparution,objet,nomacheteur,titulaire,url_avis',
+  })
+  const response = await fetch(`${BOAMP_URL}?${params}`, { signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) })
+  if (!response.ok) throw new Error(`BOAMP indisponible (HTTP ${response.status})`)
+  const body = (await response.json()) as { results?: BoampAward[] }
+  return body.results ?? []
 }
 
 async function searchRegistry(params: Record<string, string>): Promise<RegistryCompany[]> {
