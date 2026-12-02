@@ -1,245 +1,76 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
-import { ZodError } from 'zod'
 import { createClient } from '@/lib/supabase/server'
 import { UNIQUE_VIOLATION } from '@/lib/db-errors'
 import { StackDetectionError, analyzeSite } from '@/lib/detectors/stack'
 import { reserveWebsiteAudit } from '@/lib/detectors/audit-limit'
 import { findSirenOnSite } from '@/lib/detectors/legal-id'
 import { fetchRegistryRecord } from '@/lib/registry'
-import { blockedReason } from '@/lib/registry-parse'
-import {
-  companySchemaFor,
-  createCompanySchema,
-  type CreateCompanyInput,
-  type UpdateCompanyInput,
-} from '@/lib/validations/company'
+import type { CreateCompanyInput, UpdateCompanyInput } from '@/lib/validations/company'
 import type { Database } from '@/types/database'
 import type { CompanySegment } from '@/types'
 import { SEGMENTS } from '@/lib/constants/segments'
 import { getAuthUser } from '@/lib/supabase/auth'
-import { DEFAULT_COUNTRY, usesSiren } from '@/lib/countries'
+import { usesSiren } from '@/lib/countries'
 import { captureServerEvent } from '@/lib/posthog-server'
 import { prospectingStage, type MeaningStage } from '@/lib/stage-meaning'
 import { observeSite } from '../../../supabase/functions/_shared/site-observations'
-import { defaultStageId } from '@/lib/services/pipeline'
-import { matchCompany } from '@/lib/services/companies'
-import type { ReadContext } from '@/lib/services/types'
-import { isCertainMatch, type CompanyMatch } from '../../../supabase/functions/_shared/company-match'
-import type { ActionResult } from '@/lib/actions/result'
+import * as companyService from '@/lib/services/companies'
+import { withAppContext } from '@/lib/actions/context'
+import { actionError, type ActionResult } from '@/lib/actions/result'
+
+// Entreprises, côté écrans : l'ajout et la modification d'une fiche sont dans src/lib/services/companies.ts.
+// Ici, seulement ce qui est propre aux écrans : rafraîchir les pages, les statistiques et le format de réponse.
 
 type CompanyUpdate = Database['public']['Tables']['companies']['Update']
 
-function validationMessage(error: unknown): string | null {
-  if (error instanceof ZodError) {
-    return error.issues[0]?.message ?? 'Données invalides'
-  }
-  return null
-}
-
 /**
- * Entreprise déjà suivie avec le même identifiant officiel (dans le même pays) ou le même site : la règle
- * unique des doublons (services/companies.ts), limitée ici aux critères certains, comme les index uniques de
- * la base. Un nom proche n'empêche pas de créer une fiche depuis ce formulaire. La base refuse de toute
- * façon le doublon : cette vérification sert à afficher un message qui nomme l'entreprise concernée.
+ * Ajoute une entreprise. Déjà suivie (même SIREN ou même site) : l'erreur renvoie aussi sa fiche
+ * (« Voir la fiche existante » ; l’identification d’une offre France Travail la réutilise).
  */
-async function certainDuplicate(
-  ctx: ReadContext,
-  candidate: { website?: string | null; registrationId?: string | null; country: string; excludeId?: string }
-): Promise<CompanyMatch | null> {
-  const match = await matchCompany(ctx, candidate)
-  return match.ok && isCertainMatch(match.data) ? match.data : null
-}
-
-export async function createCompany(
-  input: CreateCompanyInput
-): Promise<ActionResult<{ id: string }>> {
-  try {
-    const validated = createCompanySchema.parse(input)
-    const supabase = await createClient()
-
-    const user = await getAuthUser()
-
-    if (!user) {
-      return { success: false, error: 'Vous devez être connecté pour ajouter une entreprise' }
-    }
-
-    const duplicate = await certainDuplicate(
-      { supabase, userId: user.id },
-      { website: validated.website, registrationId: validated.registrationId, country: DEFAULT_COUNTRY }
-    )
-    if (duplicate) {
-      return {
-        success: false,
-        error: `Cette entreprise existe déjà : ${duplicate.name}`,
-        data: { id: duplicate.companyId },
+export async function createCompany(input: CreateCompanyInput): Promise<ActionResult<{ id: string }>> {
+  return withAppContext(
+    async (ctx) => {
+      const result = await companyService.createCompany(ctx, input)
+      if (!result.ok) {
+        const { existing } = result.error
+        return existing ? { ...actionError(result.error), data: { id: existing.companyId } } : actionError(result.error)
       }
-    }
 
-    // Sans étape choisie, l'entreprise arrive dans l'étape par défaut (« À qualifier »)
-    const stageId = validated.stageId ?? (await defaultStageId({ supabase, userId: user.id }))
-
-    const hasStack = !!validated.detectedStack?.length
-
-    // Pré-remplie depuis le registre : les données officielles sont relues ici plutôt que
-    // reçues du navigateur. Une entreprise opposée à la prospection n'est pas enrichie.
-    const registry =
-      validated.registryLookup && validated.registrationId
-        ? await fetchRegistryRecord(validated.registrationId)
-        : null
-    const official = registry && !blockedReason(registry) ? registry : null
-
-    const { data, error } = await supabase
-      .from('companies')
-      .insert({
-        user_id: user.id,
-        origin: 'manual',
-        name: validated.name,
-        website: validated.website,
-        registration_id: validated.registrationId,
-        sector: validated.sector,
-        size_category: validated.sizeCategory ?? null,
-        city: validated.city,
-        postal_code: validated.postalCode,
-        stage_id: stageId,
-        // Ajout à la main : en démarche tout de suite, sauf si l'utilisateur a décoché (lot 1.8b)
-        engaged_at: validated.startProspecting === false ? null : new Date().toISOString(),
-        source_id: validated.sourceId ?? null,
-        notes: validated.notes,
-        estimated_amount: validated.estimatedAmount ?? null,
-        next_action: validated.nextAction,
-        detected_stack: validated.detectedStack ?? [],
-        stack_detected_at: hasStack ? new Date().toISOString() : null,
-        ...(official && {
-          naf_code: official.nafCode,
-          headcount_code: official.headcountCode,
-          founded_on: official.foundedOn,
-          revenue: official.finances?.revenue ?? null,
-          net_income: official.finances?.netIncome != null ? Math.round(official.finances.netIncome) : null,
-          finances_year: official.finances?.year ?? null,
-        }),
+      captureServerEvent(ctx.userId, 'company_created', {
+        from_registry: result.data.fromRegistry,
+        has_website: !!input.website?.trim(),
+        has_stack: !!input.detectedStack?.length,
+        has_stage: !!input.stageId,
       })
-      .select('id')
-      .single()
 
-    if (error || !data) {
-      if (error?.code === UNIQUE_VIOLATION) {
-        return { success: false, error: 'Une entreprise avec ce site ou ce SIREN existe déjà' }
-      }
-      console.error('Create company error:', error)
-      return { success: false, error: 'Impossible d\'ajouter l\'entreprise' }
+      revalidatePath('/companies')
+      return { success: true, data: { id: result.data.companyId } }
+    },
+    {
+      notConnected: 'Vous devez être connecté pour ajouter une entreprise',
+      unexpected: 'Une erreur est survenue lors de l\'ajout',
     }
-
-    if (official && validated.addDirectors && official.directors.length > 0) {
-      const { error: contactsError } = await supabase.from('company_contacts').insert(
-        official.directors.map((director) => ({
-          user_id: user.id,
-          company_id: data.id,
-          first_name: director.firstName,
-          last_name: director.lastName,
-          role: director.role,
-          is_decision_maker: true,
-          data_source: 'recherche-entreprises',
-        }))
-      )
-      if (contactsError) console.error('Create company directors error:', contactsError)
-    }
-
-    captureServerEvent(user.id, 'company_created', {
-      from_registry: !!official,
-      has_website: !!validated.website,
-      has_stack: hasStack,
-      has_stage: !!validated.stageId,
-    })
-
-    revalidatePath('/companies')
-    return { success: true, data: { id: data.id } }
-  } catch (error) {
-    const message = validationMessage(error)
-    if (!message) console.error('Create company error:', error)
-    return { success: false, error: message ?? 'Une erreur est survenue lors de l\'ajout' }
-  }
+  )
 }
 
-export async function updateCompany(
-  companyId: string,
-  input: UpdateCompanyInput
-): Promise<ActionResult> {
-  try {
-    const supabase = await createClient()
+export async function updateCompany(companyId: string, input: UpdateCompanyInput): Promise<ActionResult> {
+  return withAppContext(
+    async (ctx) => {
+      const result = await companyService.updateCompany(ctx, companyId, input)
+      if (!result.ok) return actionError(result.error)
 
-    const user = await getAuthUser()
-
-    if (!user) {
-      return { success: false, error: 'Vous devez être connecté pour modifier une entreprise' }
+      revalidatePath('/companies')
+      revalidatePath('/pipeline')
+      revalidatePath(`/companies/${companyId}`)
+      return { success: true }
+    },
+    {
+      notConnected: 'Vous devez être connecté pour modifier une entreprise',
+      unexpected: 'Une erreur est survenue lors de la mise à jour',
     }
-
-    // L'identifiant officiel se lit selon le pays de la fiche : SIREN, numéro BCE pour une fiche belge importée…
-    const { data: current } = await supabase
-      .from('companies')
-      .select('country')
-      .eq('id', companyId)
-      .eq('user_id', user.id)
-      .maybeSingle()
-    const country = current?.country ?? DEFAULT_COUNTRY
-    const validated = companySchemaFor(country).partial().parse(input)
-
-    const duplicate = await certainDuplicate(
-      { supabase, userId: user.id },
-      { website: validated.website, registrationId: validated.registrationId, country, excludeId: companyId }
-    )
-    if (duplicate) {
-      return { success: false, error: `Cette entreprise existe déjà : ${duplicate.name}` }
-    }
-
-    const update: CompanyUpdate = {}
-    if (validated.name !== undefined) update.name = validated.name
-    if (validated.website !== undefined) update.website = validated.website
-    if (validated.registrationId !== undefined) update.registration_id = validated.registrationId
-    if (validated.sector !== undefined) update.sector = validated.sector
-    if (validated.sizeCategory !== undefined) update.size_category = validated.sizeCategory
-    if (validated.city !== undefined) update.city = validated.city
-    if (validated.postalCode !== undefined) update.postal_code = validated.postalCode
-    if (validated.stageId !== undefined) update.stage_id = validated.stageId
-    if (validated.sourceId !== undefined) update.source_id = validated.sourceId
-    if (validated.notes !== undefined) update.notes = validated.notes
-    if (validated.estimatedAmount !== undefined) update.estimated_amount = validated.estimatedAmount
-    if (validated.nextAction !== undefined) update.next_action = validated.nextAction
-    if (validated.detectedStack !== undefined) {
-      update.detected_stack = validated.detectedStack
-      update.stack_detected_at = new Date().toISOString()
-    }
-
-    const { data, error } = await supabase
-      .from('companies')
-      .update(update)
-      .eq('id', companyId)
-      .eq('user_id', user.id)
-      .select('id')
-      .maybeSingle()
-
-    if (error) {
-      if (error.code === UNIQUE_VIOLATION) {
-        return { success: false, error: 'Une entreprise avec ce site ou ce SIREN existe déjà' }
-      }
-      console.error('Update company error:', error)
-      return { success: false, error: 'Impossible de mettre à jour l\'entreprise' }
-    }
-
-    if (!data) {
-      return { success: false, error: 'Entreprise introuvable' }
-    }
-
-    revalidatePath('/companies')
-    revalidatePath('/pipeline')
-    revalidatePath(`/companies/${companyId}`)
-    return { success: true }
-  } catch (error) {
-    const message = validationMessage(error)
-    if (!message) console.error('Update company error:', error)
-    return { success: false, error: message ?? 'Une erreur est survenue lors de la mise à jour' }
-  }
+  )
 }
 
 /**

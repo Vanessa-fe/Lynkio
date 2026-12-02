@@ -171,7 +171,16 @@ Renvoie la fiche et la méthode : `registration`, `domain` ou `name`.
         rattachements) ; A1 par la validation (test node) ; A3 = nom exact (le mode « fiche choisie par
         identifiant » n'est utilisé par aucun écran, il servira au MCP) ; A4 et la course sur l'e-mail par le test
         SQL ; A15 vérifiable à l'étape 9 (MCP)
-  - [ ] B. Création depuis le registre et modification d'une entreprise
+  - [x] B. Création depuis le registre et modification d'une entreprise. `createCompany` et `updateCompany` dans
+        `services/companies.ts` (doublon certain refusé avec sa fiche, étape par défaut, registre relu par le
+        serveur et jamais pour une entreprise bloquée, numéro officiel lu selon le pays de la fiche) ; colonnes
+        écrites dans `services/company-rows.ts`, seul endroit où un champ devient une colonne (création comme
+        modification). Les actions gardent leurs signatures (`data.id` sur doublon : « Voir la fiche
+        existante »). Vrais tests sur le Compte Test : B1, B2, B4, B5, B7 (sans démarche ; étape choisie ;
+        technologies), B8 (site d'une autre fiche refusé, son propre site accepté), B9 (BCE invalide refusé,
+        valide enregistré « 0417497106 »), plus prochaine action et changement d'étape depuis la fiche. B3 : écran
+        des offres France Travail masqué depuis le 13/11, même contrat que B2 (`data.id`). B6 : test node
+        (`blockedReason`). Migration : aucune
   - [ ] C. « Commencer à prospecter » (dont C6 : confirmation sur la carte de Sophie)
 
 ## Étape 4 bis — Secret partagé pour les appels de pg_cron (décidé le 2/12)
@@ -246,6 +255,15 @@ secret (voir la dette technique). Change un comportement : feu vert, appliqué e
   2/12). Index unique partiel possible ; contrainte = change un comportement
 - Chemin « auteur d'un post LinkedIn trouvé par Sophie » (`origin: 'linkedin_post'`) masqué de l'app depuis
   5876f1a : gardé (testé en node), garder ou retirer à décider
+- Ajout d'une entreprise avec ses dirigeants : la fiche, puis les dirigeants, en deux écritures. Si la seconde
+  échoue (coupure), la fiche reste sans eux (échec journalisé). Pas de compensation, la fiche est valable seule ;
+  une fonction SQL transactionnelle (additive) est possible si on veut le tout ou rien
+- `analyzeCompanyWebsite` (« Analyser le site » d'une fiche) garde sa propre copie de la conversion registre →
+  colonnes (chiffres) et dirigeants → contacts, et n'applique pas la même règle que l'ajout : elle enrichit une
+  entreprise opposée à la prospection (seules les données masquées sont écartées) et y ajoute ses dirigeants.
+  À aligner sur `blockedReason` et `services/company-rows.ts` (change un comportement)
+- Formulaire d'entreprise : « Commencer à prospecter » décoché avec une étape autre que celle d'arrivée → la
+  fiche est quand même en démarche (trigger `engage_on_stage`, règle voulue). L'écran ne le signale pas
 - `ActionResult` redéfini dans 21 fichiers d'actions hors CRM (account, api-keys, auth, company-import,
   company-lookup, data-retention, feedback, icp, linkedin-sequences, message-style, offer, pipeline-settings,
   prospect-lists, prospection, signal-recommendation, signals, strategies, support, user-profile, whatsapp,
