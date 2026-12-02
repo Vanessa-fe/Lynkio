@@ -38,3 +38,16 @@ test('description trop courte ou attribut dans l’autre ordre', () => {
   assert.ok(types(`<html><head><meta name="viewport"><meta content="Accueil" name="description"></head><body>${TEXT}</body></html>`).includes('missing_meta_description'))
   assert.ok(!types(`<html><head><meta name="viewport"><meta content="Boulangerie artisanale à Lyon" name='description'></head><body>${TEXT}</body></html>`).includes('missing_meta_description'))
 })
+
+test('la base et l’application ont la même liste de signaux par métier', async () => {
+  const { readFileSync } = await import('node:fs')
+  const { TRADE_SIGNALS } = await import('../../../supabase/functions/_shared/signal-capabilities.ts')
+  const { SITE_OBSERVATION_SIGNALS } = await import('../../../supabase/functions/_shared/site-observations.ts')
+  const sql = readFileSync(new URL('../../../supabase/migrations/00096_site_signals_by_trade.sql', import.meta.url), 'utf8')
+  for (const type of SITE_OBSERVATION_SIGNALS) {
+    const line = sql.match(new RegExp(`WHEN '${type}' THEN ARRAY\\[([^\\]]*)\\]`))
+    assert.ok(line, type)
+    const trades = [...line[1].matchAll(/'([a-z_]+)'/g)].map((match) => match[1]).sort()
+    assert.deepEqual(trades, [...(TRADE_SIGNALS[type] ?? [])].sort(), type)
+  }
+})
