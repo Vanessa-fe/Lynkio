@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { ZodError } from 'zod'
 import { createClient } from '@/lib/supabase/server'
+import { UNIQUE_VIOLATION } from '@/lib/db-errors'
 import { StackDetectionError, analyzeSite } from '@/lib/detectors/stack'
 import { reserveWebsiteAudit } from '@/lib/detectors/audit-limit'
 import { findSirenOnSite } from '@/lib/detectors/legal-id'
@@ -31,9 +32,6 @@ type ActionResult<T = void> = {
   error?: string
   data?: T
 }
-
-// Code Postgres d'une violation de contrainte d'unicité
-const UNIQUE_VIOLATION = '23505'
 
 function validationMessage(error: unknown): string | null {
   if (error instanceof ZodError) {

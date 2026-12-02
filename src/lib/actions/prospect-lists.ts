@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
+import { UNIQUE_VIOLATION } from '@/lib/db-errors'
 import { getAuthUser } from '@/lib/supabase/auth'
 
 type ActionResult<T = void> = {
@@ -10,7 +11,6 @@ type ActionResult<T = void> = {
   data?: T
 }
 
-const UNIQUE_VIOLATION = '23505'
 const MAX_NAME_LENGTH = 100
 const MAX_CONTACTS_PER_CALL = 500
 

@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { ZodError } from 'zod'
 import { createClient } from '@/lib/supabase/server'
+import { UNIQUE_VIOLATION } from '@/lib/db-errors'
 import {
   companyContactSchema,
   normalizeLinkedinProfileUrl,
@@ -17,8 +18,6 @@ type ActionResult = {
   // Champ en cause, pour afficher l'erreur sous ce champ du formulaire
   field?: 'phone'
 }
-
-const UNIQUE_VIOLATION = '23505'
 
 type Supabase = Awaited<ReturnType<typeof createClient>>
 

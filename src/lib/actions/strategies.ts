@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { ZodError, type z } from 'zod'
 import { createClient } from '@/lib/supabase/server'
+import { UNIQUE_VIOLATION } from '@/lib/db-errors'
 import { getAuthUser } from '@/lib/supabase/auth'
 import { captureServerError, captureServerEvent } from '@/lib/posthog-server'
 import { nafCodesForGroups } from '@/lib/constants/client-sectors'
@@ -11,8 +12,6 @@ import { getCurrentPlan } from '@/lib/queries/billing'
 import { NO_ACCESS_MESSAGE, PLAN_LIMITS } from '@/lib/billing'
 
 type ActionResult = { success: boolean; error?: string; id?: string }
-
-const UNIQUE_VIOLATION = '23505'
 
 function filtersFrom(input: z.output<typeof strategySchema>) {
   return {

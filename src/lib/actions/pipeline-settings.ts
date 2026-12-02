@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { ZodError } from 'zod'
 import { createClient } from '@/lib/supabase/server'
+import { UNIQUE_VIOLATION } from '@/lib/db-errors'
 import {
   AUTOMATIC_SOURCE_NAME,
   sourceSchema,
@@ -18,8 +19,6 @@ type ActionResult = {
   success: boolean
   error?: string
 }
-
-const UNIQUE_VIOLATION = '23505'
 
 // Un rôle par compte (index uq_pipeline_stages_role) ; sinon, c'est le nom qui est déjà pris
 function uniqueViolationMessage(error: { message?: string }): string {

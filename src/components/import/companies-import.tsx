@@ -403,6 +403,14 @@ export function CompaniesImport({ sources, lists }: { sources: LeadSource[]; lis
                 .
               </p>
             )}
+            {result.waalaxy && result.waalaxy.optedOut > 0 && (
+              <p className="flex items-start gap-2 text-sm text-muted-foreground">
+                <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
+                {result.waalaxy.optedOut} message{result.waalaxy.optedOut > 1 ? 's' : ''} non noté
+                {result.waalaxy.optedOut > 1 ? 's' : ''} : envoyé{result.waalaxy.optedOut > 1 ? 's' : ''} après
+                l’opposition de la personne à être contactée.
+              </p>
+            )}
             {result.list && (
               <p className="text-sm">
                 {result.list.added} personne{result.list.added > 1 ? 's' : ''} rangée{result.list.added > 1 ? 's' : ''}{' '}
