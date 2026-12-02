@@ -1,6 +1,13 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { describeStage, prospectingStage, roleFitsKind, stageWithRole, type MeaningStage } from '../stage-meaning.ts'
+import {
+  describeStage,
+  planStartProspecting,
+  prospectingStage,
+  roleFitsKind,
+  stageWithRole,
+  type MeaningStage,
+} from '../stage-meaning.ts'
 
 // Pipeline personnalisé : noms changés, « Relancé » retirée, une étape ajoutée sans rôle
 const stages: MeaningStage[] = [
@@ -74,4 +81,36 @@ test('commencer à prospecter : de l’arrivée vers « À contacter », sinon l
     { id: 'y', name: 'Contacté', kind: 'open', role: 'contacted', order: 1, is_default: false },
   ]
   assert.equal(prospectingStage(arrivalIsToContact, 'x'), null)
+})
+
+// « Commencer à prospecter » : pipeline avec arrivée « À qualifier » et « Hors cible »
+const pipeline: MeaningStage[] = [
+  { id: 'arr', name: 'À qualifier', kind: 'open', role: null, order: 0, is_default: true },
+  { id: 'tc', name: 'À contacter', kind: 'open', role: 'to_contact', order: 1, is_default: false },
+  { id: 'disc', name: 'En discussion', kind: 'open', role: 'in_discussion', order: 2, is_default: false },
+  { id: 'out', name: 'Hors cible', kind: 'excluded', role: null, order: 9, is_default: false },
+]
+const discovery = { stage_id: 'arr', engaged_at: null }
+const engaged = { stage_id: 'tc', engaged_at: '2026-12-01T10:00:00.000Z' }
+
+test('commencer à prospecter une découverte : sans étape (C1), étape choisie (C2)', () => {
+  assert.deepEqual(planStartProspecting(discovery, pipeline), { kind: 'start', stage: pipeline[1], chosen: false })
+  assert.deepEqual(planStartProspecting(discovery, pipeline, 'disc'), { kind: 'start', stage: pipeline[2], chosen: true })
+  // Déjà sortie de l'arrivée sans être en démarche : elle garde son étape
+  assert.deepEqual(planStartProspecting({ stage_id: 'disc', engaged_at: null }, pipeline), { kind: 'start', stage: null, chosen: false })
+})
+
+test('« Hors cible » : écartée sans démarche, même déjà en démarche (C3)', () => {
+  assert.deepEqual(planStartProspecting(discovery, pipeline, 'out'), { kind: 'exclude', stage: pipeline[3] })
+  assert.deepEqual(planStartProspecting(engaged, pipeline, 'out'), { kind: 'exclude', stage: pipeline[3] })
+})
+
+test('déjà en démarche : seulement l’étape choisie, sinon rien (C4)', () => {
+  assert.deepEqual(planStartProspecting(engaged, pipeline, 'disc'), { kind: 'change_stage', stage: pipeline[2] })
+  assert.deepEqual(planStartProspecting(engaged, pipeline), { kind: 'nothing' })
+})
+
+test('étape d’un autre compte ou inventée : refusée (C5)', () => {
+  assert.deepEqual(planStartProspecting(discovery, pipeline, 'etape-inconnue'), { kind: 'unknown_stage' })
+  assert.deepEqual(planStartProspecting(engaged, pipeline, 'etape-inconnue'), { kind: 'unknown_stage' })
 })
