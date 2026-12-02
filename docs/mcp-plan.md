@@ -70,11 +70,7 @@ Constat du test : le formulaire complet ne propose déjà pas les personnes oppo
 - [x] Tests : `src/lib/__checks__/service-result.check.ts` (5 cas) ; vrai test sur le Compte Test (téléphone
       invalide affiché sous le champ, personne et entreprise dans l'étape par défaut, numéro belge en modification)
 - Signatures des server actions inchangées : aucun composant touché
-- [ ] À décider : `ActionResult` est encore redéfini dans 21 autres fichiers d'actions hors CRM (account, api-keys,
-      auth, company-import, company-lookup, data-retention, feedback, icp, linkedin-sequences, message-style, offer,
-      pipeline-settings, prospect-lists, prospection, signal-recommendation, signals, strategies, support,
-      user-profile, whatsapp, et `DecisionResult` dans sophie.ts). Changement de types seulement, sans effet à
-      l'exécution
+- Décision du 2/12 : les 21 autres fichiers qui redéfinissent `ActionResult` restent tels quels (voir la dette)
 
 ## Étape 3 — Une seule règle de doublons
 
@@ -84,7 +80,11 @@ Comparaison des noms : sans casse, espaces, accents ni formes juridiques courant
 SCI, SELARL, EI, EIRL ; Belgique : SRL, SPRL, SC, SCRL, SComm, SNC, ASBL, NV, BV, BVBA, CV, VZW).
 Renvoie la fiche et la méthode : `registration`, `domain` ou `name`.
 
-- [ ] 3.1 Fonction `match_companies(p_candidates jsonb)` (*security invoker*, par lots) + tests SQL
+- [x] 3.1 Migration `00099` (appliquée le 2/12) : `match_companies(p_user_id, p_candidates)` (*security invoker*,
+      par lots, une ligne au plus par candidat), `company_name_key()` et `website_domain_of()`, qui calcule aussi
+      la colonne générée `companies.website_domain` (une seule définition du domaine). Tests :
+      `supabase/tests/company_match.sql` (23 noms, 6 domaines, 17 candidats, isolation, droits), répétés à blanc
+      avant application. Sur les 700 fiches existantes : aucun doublon détecté. 500 candidats : 64 ms
 - [ ] 3.2 Services Next (formulaire entreprise, nouvelle personne, rattachement)
 - [ ] 3.3 Recherche de Sophie (`prospection-run`) + redéploiement de la fonction
 - [ ] 3.4 Import CSV
@@ -145,3 +145,8 @@ Renvoie la fiche et la méthode : `registration`, `domain` ou `name`.
 - Politiques RLS de `reminders` (rôle `public`, `auth.uid()` non encapsulé)
 - Plusieurs actions s'appuient sur la RLS sans vérifier l'utilisatrice (`deleteCompanyInteraction`, `setCompanyContactOptOut`…) ; `updateCompanyContact` corrigé à l'étape 2
 - `service_role` dans `.env.local` alors que l'app ne la lit pas
+- `ActionResult` redéfini dans 21 fichiers d'actions hors CRM (account, api-keys, auth, company-import,
+  company-lookup, data-retention, feedback, icp, linkedin-sequences, message-style, offer, pipeline-settings,
+  prospect-lists, prospection, signal-recommendation, signals, strategies, support, user-profile, whatsapp,
+  et `DecisionResult` dans sophie.ts). À unifier au fil de l'eau ou dans une PR de ménage après le MCP ;
+  changement de types seulement, sans effet à l'exécution
