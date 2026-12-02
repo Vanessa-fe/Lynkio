@@ -148,7 +148,14 @@ Renvoie la fiche et la méthode : `registration`, `domain` ou `name`.
       contexte et erreur inattendue en un seul endroit, réutilisé en 4.2 et 4.3. Clôture et suppression en une
       requête au lieu de deux. Vrai test sur le Compte Test (création, faite, rouverte, supprimée ; création
       depuis une fiche, affichée aussitôt sur la fiche). Migration : aucune
-- [ ] 4.2 Échanges (`logContactExchange` et WhatsApp perdent leur vérification en double)
+- [x] 4.2 Échanges : `services/interactions.ts` (`logInteraction`, `logContactExchange`, `markInteractionSent`,
+      `deleteInteraction`) ; actions allégées, signatures inchangées. Fiche vérifiée avant d'écrire
+      (`ownsCompany`, partagée avec les relances) ; personne d'une autre entreprise → message clair (code 23503).
+      Vérification d'opposition en double retirée de `logContactExchange` et de WhatsApp : le trigger 00098 s'en
+      charge, et le lien WhatsApp n'apparaît qu'après un brouillon enregistré. Vrai test sur le Compte Test :
+      e-mail sortant (dernier échange, « en démarche », étape « Contacté ») ; message noté en un clic puis
+      supprimé (étape revenue à « À contacter ») ; brouillon marqué envoyé ; brouillon WhatsApp confirmé après
+      une opposition → refusé avec le bon message, brouillon intact. Migration : aucune
 - [ ] 4.3 Prospects : `createProspect` (logique de `createPerson` + doublons), `updateCompany`, `startProspecting`
 
 ## Étape 5 — `source_url` et traçabilité

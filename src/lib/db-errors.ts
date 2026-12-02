@@ -6,6 +6,9 @@ type DbError = { code?: string | null } | null | undefined
 /** Contrainte d'unicité violée (même site, même SIREN, même e-mail…) */
 export const UNIQUE_VIOLATION = '23505'
 
+/** Référence impossible : par exemple une personne qui n'appartient pas à l'entreprise indiquée */
+export const FOREIGN_KEY_VIOLATION = '23503'
+
 /** Opposition RGPD : échange sortant refusé par le trigger refuse_exchange_after_opt_out (migration 00098) */
 export const OPTED_OUT = 'FLOPT'
 export const OPTED_OUT_MESSAGE = 'Cette personne ne souhaite plus être contactée'
