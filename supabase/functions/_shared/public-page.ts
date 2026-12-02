@@ -40,8 +40,50 @@ function validate(url: URL) {
   }
 }
 
+// Fonctions Supabase (Deno) : node:https y ignore `servername`, donc le certificat est comparé à
+// l'adresse numérique et toute lecture HTTPS échoue. On vérifie les adresses comme ailleurs, puis
+// on lit avec fetch (nom d'hôte gardé pour TLS), sans suivre les redirections.
+const inDeno = typeof (globalThis as { Deno?: unknown }).Deno !== 'undefined'
+
+async function readWithFetch(url: URL, max: number, signal: AbortSignal) {
+  const addresses = await lookup(url.hostname, { all: true })
+  signal.throwIfAborted()
+  if (!addresses.length || !addresses.every(a => publicAddress(a.address))) {
+    throw new PublicPageError('Adresse de site non autorisée.', 403)
+  }
+  const response = await fetch(url, {
+    redirect: 'manual', signal,
+    headers: { 'User-Agent': agent + '/1.0 (+https://filonea.fr)' },
+  })
+  const status = response.status
+  const chunks: Uint8Array[] = []
+  let size = 0
+  if (status === 200 && response.body) {
+    const reader = response.body.getReader()
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      size += value.length
+      if (size > max) {
+        await reader.cancel()
+        throw new PublicPageError('La page dépasse la taille de lecture autorisée.')
+      }
+      chunks.push(value)
+    }
+  } else {
+    await response.body?.cancel()
+  }
+  return {
+    status,
+    location: response.headers.get('location') ?? undefined,
+    type: response.headers.get('content-type') ?? '',
+    text: Buffer.concat(chunks).toString('utf8'),
+  }
+}
+
 function read(url: URL, max: number, signal: AbortSignal) {
   validate(url)
+  if (inDeno) return readWithFetch(url, max, signal)
   // Le socket utilise uniquement l'adresse numérique contrôlée. Le nom d'origine
   // reste celui du certificat TLS (SNI) et de l'en-tête Host.
   return new Promise<{ status: number; location?: string; type: string; text: string }>((resolve, reject) => {

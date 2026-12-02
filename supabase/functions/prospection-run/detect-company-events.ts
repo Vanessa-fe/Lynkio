@@ -150,8 +150,9 @@ async function checkWebsites(admin: SupabaseClient, context: Context, stats: Sou
     try {
       const page = await publicPage(company.website)
       observations = observeSite(page.finalUrl, page.html)
-    } catch {
+    } catch (cause) {
       // Site injoignable ou lecture refusée : on réessaiera au prochain délai, sans rien conclure
+      console.error('watch website read', company.website, cause instanceof Error ? cause.message : cause)
       skip(stats, 'Site illisible pour une vérification')
       const { error: dateError } = await admin
         .from('companies')
