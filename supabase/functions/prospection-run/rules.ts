@@ -228,17 +228,6 @@ export function daysAgo(days: number): string {
   return date.toISOString().slice(0, 10)
 }
 
-// Domaine d'un site, calculé comme la colonne générée companies.website_domain
-export function domainFromUrl(url: string | null | undefined): string | null {
-  if (!url) return null
-  const domain = url
-    .trim()
-    .replace(/^(https?:\/\/)?(www\.)?/i, '')
-    .replace(/[/:?#].*$/, '')
-    .toLowerCase()
-  return domain || null
-}
-
 // Formes juridiques retirées pour comparer deux noms d'entreprise
 const LEGAL_FORM_WORDS = new Set(['sas', 'sasu', 'sarl', 'eurl', 'sa', 'sci', 'snc', 'scop', 'selarl', 'ei', 'eirl'])
 

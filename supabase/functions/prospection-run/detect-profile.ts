@@ -13,7 +13,8 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { UserFacingError, newSourceStats, skip, type Budget, type Context, type Settings, type SourceStats } from './context.ts'
 import { PROFILE_MAX_PAGE, searchRegistryByProfile, type ProfileQuery, type RegistryCompany } from './sources.ts'
 import { isNonDiffusible, isSoleProprietor, matchesExcludedKeyword, toTitleCase, truncate } from './rules.ts'
-import { insertCompany, insertDirectors, knownSirens } from './store.ts'
+import { alreadyKnownReason, insertCompany, insertDirectors, knownCompanies } from './store.ts'
+import type { MatchedBy } from '../_shared/company-match.ts'
 
 // Pages lues au plus par recherche et par passage (25 entreprises par page)
 const MAX_PAGES_PER_STRATEGY = 12
@@ -178,10 +179,11 @@ async function runStrategy(
     page = page >= lastPage || page >= PROFILE_MAX_PAGE ? 1 : page + 1
     if (result.results.length === 0) break
 
-    const known = await knownSirens(
+    // Déjà suivies : même SIREN, ou même nom qu'une fiche ajoutée sans SIREN (règle unique des doublons)
+    const known = await knownCompanies(
       admin,
       context.userId,
-      result.results.map((company) => company.siren)
+      result.results.map((company) => ({ siren: company.siren, name: company.nom_raison_sociale ?? company.nom_complet }))
     )
 
     for (const company of result.results) {
@@ -215,7 +217,7 @@ async function runStrategy(
         continue
       }
 
-      known.add(company.siren)
+      known.set(company.siren, 'registration')
       created++
       budget.remaining--
       stats.created++
@@ -239,9 +241,10 @@ function exclusionReason(
   departments: Set<string>,
   ages: Set<AgeRange>,
   acceptsRecruiters: boolean,
-  known: Set<string>
+  known: Map<string, MatchedBy>
 ): string | null {
-  if (known.has(company.siren)) return 'Déjà dans vos entreprises'
+  const knownReason = alreadyKnownReason(known, company.siren)
+  if (knownReason) return knownReason
   if (company.opposition_diffusion_commerciale) return 'Refuse la prospection commerciale (registre)'
   if ((company.statut_diffusion && company.statut_diffusion !== 'O') || isNonDiffusible(company.nom_complet)) {
     return 'Données non diffusibles'

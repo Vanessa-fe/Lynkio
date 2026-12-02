@@ -1,6 +1,7 @@
 // Règle unique des doublons : forme des candidats et des correspondances, côté TypeScript.
 // La règle elle-même vit dans la base (fonction SQL match_companies, migration 00099) ; ce fichier traduit
-// seulement entre les deux. Sans import : testé par `npm run check` (src/lib/__checks__/company-match.check.ts).
+// seulement entre les deux. Partagé par Next (src/lib/services/companies.ts) et par les fonctions Supabase
+// (prospection-run/store.ts). Sans import : testé par `npm run check` (src/lib/__checks__/company-match.check.ts).
 
 /** Entreprise à reconnaître. Tout est facultatif : un nom seul suffit (rapprochement probable). */
 export type CompanyCandidate = {

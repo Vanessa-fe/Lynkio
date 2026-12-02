@@ -26,7 +26,7 @@ import { observeSite } from '../../../supabase/functions/_shared/site-observatio
 import { defaultStageId } from '@/lib/services/pipeline'
 import { matchCompany } from '@/lib/services/companies'
 import type { ReadContext } from '@/lib/services/types'
-import { isCertainMatch, type CompanyMatch } from '@/lib/company-match'
+import { isCertainMatch, type CompanyMatch } from '../../../supabase/functions/_shared/company-match'
 import type { ActionResult } from '@/lib/actions/result'
 
 type CompanyUpdate = Database['public']['Tables']['companies']['Update']

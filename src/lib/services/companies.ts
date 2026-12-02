@@ -1,4 +1,4 @@
-import { toMatches, toSqlCandidates, type CompanyCandidate, type CompanyMatch } from '@/lib/company-match'
+import { toMatches, toSqlCandidates, type CompanyCandidate, type CompanyMatch } from '../../../supabase/functions/_shared/company-match'
 import { fail, ok, type ReadContext, type Result } from './types'
 
 /**

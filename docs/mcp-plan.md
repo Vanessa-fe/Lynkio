@@ -108,6 +108,17 @@ Renvoie la fiche et la méthode : `registration`, `domain` ou `name`.
       Types de la base régénérés (24 tables et fonctions manquaient). Vrai test des trois chemins sur le
       Compte Test, depuis un serveur lancé dans un worktree. Migration : aucune
 - [ ] 3.3 Recherche de Sophie (`prospection-run`) + redéploiement de la fonction
+  - [x] Code : `knownCompanies` (`store.ts`) appelle `match_companies` pour une page entière ; créations BODACC et
+        recherche par profil envoient SIREN + nom, reprises le SIREN seul (nom inconnu à ce moment). Écart noté
+        « Déjà dans vos entreprises (même nom) » quand la fiche est reconnue par le nom. Traduction partagée
+        déplacée dans `supabase/functions/_shared/company-match.ts` (Next et Deno). Code mort retiré :
+        `findExistingCompany` (jamais appelée) et `domainFromUrl`
+  - [x] Vérifié : fonction compilée sans erreur (tsc, globales Deno déclarées) ; version déployée n° 57
+        identique à `main` (17 fichiers) ; avec `service_role`, les 306 SIREN du Compte Test reconnus
+  - [ ] Redéploiement de `prospection-run` (change un comportement : feu vert de Vanessa, après fusion)
+  - [ ] Vrai test : une recherche lancée sur le Compte Test après redéploiement
+  - Correction de l'analyse du 2/12 : la recherche de Sophie comparait bien le SIREN **avec** le pays
+    (`knownSirens`). La version sans pays était `findExistingCompany`, du code mort
 - [ ] 3.4 Import CSV
 
 | Porte d'entrée | Certain | Probable |
@@ -161,7 +172,10 @@ Renvoie la fiche et la méthode : `registration`, `domain` ou `name`.
 
 ## Dette technique repérée (non corrigée sauf mention)
 
-- Règle de doublons en 4 versions (corrigé à l'étape 3) ; recherche de Sophie par SIREN sans le pays (étape 3)
+- Règle de doublons en 4 versions (corrigé à l'étape 3)
+- Deux normalisations de nom proches : `company_name_key` (SQL, doublons) et `normalizeCompanyName`
+  (`prospection-run/rules.ts`, repérage des cabinets de recrutement, plateformes et ESN par liste de noms, avec
+  sa propre liste de formes juridiques). Usages différents, mais la liste des formes juridiques pourrait diverger
 - Message d'opposition formulé de deux façons (étape 1)
 - Politiques RLS de `reminders` (rôle `public`, `auth.uid()` non encapsulé)
 - Plusieurs actions s'appuient sur la RLS sans vérifier l'utilisatrice (`deleteCompanyInteraction`, `setCompanyContactOptOut`…) ; `updateCompanyContact` corrigé à l'étape 2
