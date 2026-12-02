@@ -9,7 +9,7 @@ import { getCurrentPlan } from '@/lib/queries/billing'
 import { readWhatsappUsage } from '@/lib/queries/whatsapp'
 import { WHATSAPP_CAP_MESSAGE, WHATSAPP_MAX_LENGTH } from '@/lib/whatsapp'
 import { rememberWrittenMessage } from '@/lib/style-memory'
-import { exchangeErrorMessage, isOptedOut, OPTED_OUT_MESSAGE } from '@/lib/db-errors'
+import { exchangeErrorMessage, isOptedOut } from '@/lib/db-errors'
 
 type ActionResult<T = void> = {
   success: boolean
@@ -34,16 +34,19 @@ function cleanContent(content: string): string | null {
   return text.slice(0, WHATSAPP_MAX_LENGTH)
 }
 
-/** Le contact peut-il recevoir un message WhatsApp ? (numéro connu, pas d'opposition) */
+/**
+ * Le contact peut-il recevoir un message WhatsApp ? (numéro connu). L'opposition est vérifiée par la base
+ * à l'enregistrement du brouillon et de l'envoi (migration 00098) ; le lien WhatsApp n'apparaît qu'après un
+ * brouillon enregistré.
+ */
 async function reachableContact(supabase: Supabase, userId: string, contactId: string) {
   const { data: contact } = await supabase
     .from('company_contacts')
-    .select('id, company_id, phone, opted_out_at')
+    .select('id, company_id, phone')
     .eq('id', contactId)
     .eq('user_id', userId)
     .maybeSingle()
   if (!contact) return { error: 'Contact introuvable' } as const
-  if (contact.opted_out_at) return { error: OPTED_OUT_MESSAGE } as const
   if (!contact.phone) return { error: 'Ce contact n’a pas de numéro de téléphone' } as const
   return { contact } as const
 }

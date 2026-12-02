@@ -1,7 +1,8 @@
 import type { z } from 'zod'
 import { createReminderSchema, updateReminderSchema } from '@/lib/validations/reminder'
 import type { Database } from '@/types/database'
-import { fail, ok, validate, type ReadContext, type Result, type ServiceContext } from './types'
+import { ownsCompany } from './companies'
+import { fail, ok, validate, type Result, type ServiceContext } from './types'
 
 // Relances : création, report, clôture, suppression. Appelé par les écrans (src/lib/actions/reminders.ts),
 // par Sophie après confirmation, et demain par le serveur MCP (schedule_follow_up).
@@ -18,15 +19,6 @@ const NOT_FOUND = 'Relance non trouvée'
 const COMPANY_NOT_FOUND = 'Entreprise non trouvée'
 
 const companies = (...ids: (string | null | undefined)[]) => [...new Set(ids.filter((id): id is string => !!id))]
-
-/**
- * La fiche appartient-elle à l'utilisatrice ? La RLS et la clé étrangère composite (company_id, user_id)
- * refusent de toute façon une fiche d'un autre compte : ce contrôle sert à donner un message clair.
- */
-async function ownsCompany({ supabase, userId }: ReadContext, companyId: string): Promise<boolean> {
-  const { data } = await supabase.from('companies').select('id').eq('id', companyId).eq('user_id', userId).maybeSingle()
-  return !!data
-}
 
 export async function createReminder(ctx: ServiceContext, input: CreateReminderData): Promise<Result<ReminderChange>> {
   const valid = validate(createReminderSchema, input)

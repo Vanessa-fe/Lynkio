@@ -55,3 +55,13 @@ export async function matchCompanyRefs(
   }
   return ok(toRefs(data ?? [], candidates.length))
 }
+
+/**
+ * La fiche appartient-elle à l'utilisatrice ? La RLS et les clés étrangères composites (company_id, user_id)
+ * refusent de toute façon une fiche d'un autre compte : ce contrôle sert à donner un message clair, utile
+ * aussi quand l'identifiant vient d'un assistant (MCP).
+ */
+export async function ownsCompany({ supabase, userId }: ReadContext, companyId: string): Promise<boolean> {
+  const { data } = await supabase.from('companies').select('id').eq('id', companyId).eq('user_id', userId).maybeSingle()
+  return !!data
+}
