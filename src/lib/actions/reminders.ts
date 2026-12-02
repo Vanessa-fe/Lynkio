@@ -1,308 +1,70 @@
 'use server'
 
+// Relances, côté écrans : la règle métier est dans src/lib/services/reminders.ts. Ici, seulement ce qui est
+// propre aux écrans : rafraîchir les pages, les statistiques et le format de réponse des formulaires.
+
 import { revalidatePath } from 'next/cache'
-import { createClient } from '@/lib/supabase/server'
-import {
-  createReminderSchema,
-  updateReminderSchema,
-  type CreateReminderInput,
-  type UpdateReminderInput,
-} from '@/lib/validations/reminder'
-import { getAuthUser } from '@/lib/supabase/auth'
 import { captureServerEvent } from '@/lib/posthog-server'
-import type { ActionResult } from '@/lib/actions/result'
+import { actionError, type ActionResult } from '@/lib/actions/result'
+import { withAppContext } from '@/lib/actions/context'
+import * as reminders from '@/lib/services/reminders'
+import type { CreateReminderInput, UpdateReminderInput } from '@/lib/validations/reminder'
 
-type ReminderTargets = {
-  company_id?: string | null
-}
+const NOT_CONNECTED = { notConnected: 'Non authentifié' }
 
-/**
- * Rafraîchit les pages qui affichent la relance : liste, tableau de bord et fiche ciblée
- */
-function revalidateReminderPages(targets: ReminderTargets) {
+/** Rafraîchit les pages qui affichent la relance : liste, tableau de bord et fiches concernées */
+function revalidateReminderPages(companyIds: string[]) {
   revalidatePath('/reminders')
   revalidatePath('/dashboard')
-  if (targets.company_id) {
-    revalidatePath(`/companies/${targets.company_id}`)
-  }
+  for (const companyId of companyIds) revalidatePath(`/companies/${companyId}`)
 }
 
-export async function createReminder(
-  input: CreateReminderInput
-): Promise<ActionResult<{ id: string }>> {
-  try {
-    const supabase = await createClient()
+export async function createReminder(input: CreateReminderInput): Promise<ActionResult<{ id: string }>> {
+  return withAppContext(async (ctx) => {
+    const result = await reminders.createReminder(ctx, input)
+    if (!result.ok) return actionError(result.error)
 
-    // Vérifier l'authentification
-    const user = await getAuthUser()
-
-    if (!user) {
-      return { success: false, error: 'Non authentifié' }
-    }
-
-    // Valider les données
-    const validated = createReminderSchema.parse(input)
-
-    // Si une entreprise est fournie, vérifier qu'elle appartient à l'utilisateur
-    if (validated.companyId) {
-      const { data: company } = await supabase
-        .from('companies')
-        .select('id')
-        .eq('id', validated.companyId)
-        .eq('user_id', user.id)
-        .maybeSingle()
-
-      if (!company) {
-        return { success: false, error: 'Entreprise non trouvée' }
-      }
-    }
-
-    // Préparer les données pour l'insertion
-    const insertData = {
-      user_id: user.id,
-      company_id: validated.companyId,
-      title: validated.title,
-      due_at: validated.dueAt,
-      priority: validated.priority,
-    }
-
-    const { data: reminderData, error: insertError } = await supabase
-      .from('reminders')
-      .insert(insertData as never)
-      .select('id')
-      .single()
-
-    if (insertError) {
-      console.error('Error creating reminder:', insertError)
-      return { success: false, error: 'Erreur lors de la création de la relance' }
-    }
-
-    revalidateReminderPages({
-      company_id: validated.companyId,
+    revalidateReminderPages(result.data.companyIds)
+    captureServerEvent(ctx.userId, 'reminder_created', {
+      priority: input.priority,
+      has_company: !!input.companyId,
     })
-
-    captureServerEvent(user.id, 'reminder_created', {
-      priority: validated.priority,
-      has_company: !!validated.companyId,
-    })
-
-    return {
-      success: true,
-      data: { id: (reminderData as { id: string }).id },
-    }
-  } catch (error) {
-    console.error('Error in createReminder:', error)
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : 'Erreur inconnue',
-    }
-  }
+    return { success: true, data: { id: result.data.reminderId } }
+  }, NOT_CONNECTED)
 }
 
-export async function updateReminder(
-  reminderId: string,
-  input: UpdateReminderInput
-): Promise<ActionResult> {
-  try {
-    const supabase = await createClient()
-
-    const user = await getAuthUser()
-
-    if (!user) {
-      return { success: false, error: 'Non authentifié' }
-    }
-
-    // Valider les données
-    const validated = updateReminderSchema.parse(input)
-
-    // Vérifier que la relance appartient à l'utilisateur
-    const { data: reminder } = await supabase
-      .from('reminders')
-      .select('id, company_id')
-      .eq('id', reminderId)
-      .eq('user_id', user.id)
-      .single()
-
-    if (!reminder) {
-      return { success: false, error: 'Relance non trouvée' }
-    }
-
-    // Si une entreprise est fournie, vérifier qu'elle appartient à l'utilisateur
-    if (validated.companyId) {
-      const { data: company } = await supabase
-        .from('companies')
-        .select('id')
-        .eq('id', validated.companyId)
-        .eq('user_id', user.id)
-        .maybeSingle()
-
-      if (!company) {
-        return { success: false, error: 'Entreprise non trouvée' }
-      }
-    }
-
-    // Préparer les données pour la mise à jour
-    const updateData: Record<string, unknown> = {}
-
-    if (validated.companyId !== undefined) updateData.company_id = validated.companyId
-    if (validated.title !== undefined) updateData.title = validated.title
-    if (validated.dueAt !== undefined) updateData.due_at = validated.dueAt
-    if (validated.priority !== undefined) updateData.priority = validated.priority
-
-    const { error: updateError } = await supabase
-      .from('reminders')
-      .update(updateData as never)
-      .eq('id', reminderId)
-      .eq('user_id', user.id)
-
-    if (updateError) {
-      console.error('Error updating reminder:', updateError)
-      return { success: false, error: 'Erreur lors de la mise à jour de la relance' }
-    }
-
-    revalidateReminderPages(reminder as ReminderTargets)
-
+// Aucun écran ne l'appelle aujourd'hui (voir docs/mcp-plan.md, dette technique)
+export async function updateReminder(reminderId: string, input: UpdateReminderInput): Promise<ActionResult> {
+  return withAppContext(async (ctx) => {
+    const result = await reminders.updateReminder(ctx, reminderId, input)
+    if (!result.ok) return actionError(result.error)
+    revalidateReminderPages(result.data.companyIds)
     return { success: true }
-  } catch (error) {
-    console.error('Error in updateReminder:', error)
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : 'Erreur inconnue',
-    }
-  }
+  }, NOT_CONNECTED)
 }
 
 export async function completeReminder(reminderId: string): Promise<ActionResult> {
-  try {
-    const supabase = await createClient()
-
-    const user = await getAuthUser()
-
-    if (!user) {
-      return { success: false, error: 'Non authentifié' }
-    }
-
-    // Vérifier que la relance appartient à l'utilisateur
-    const { data: reminder } = await supabase
-      .from('reminders')
-      .select('company_id')
-      .eq('id', reminderId)
-      .eq('user_id', user.id)
-      .single()
-
-    if (!reminder) {
-      return { success: false, error: 'Relance non trouvée' }
-    }
-
-    const { error: updateError } = await supabase
-      .from('reminders')
-      .update({ completed_at: new Date().toISOString() } as never)
-      .eq('id', reminderId)
-      .eq('user_id', user.id)
-
-    if (updateError) {
-      console.error('Error completing reminder:', updateError)
-      return { success: false, error: 'Erreur lors du marquage de la relance' }
-    }
-
-    revalidateReminderPages(reminder as ReminderTargets)
-
-    return { success: true }
-  } catch (error) {
-    console.error('Error in completeReminder:', error)
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : 'Erreur inconnue',
-    }
-  }
+  return setCompleted(reminderId, true)
 }
 
 export async function uncompleteReminder(reminderId: string): Promise<ActionResult> {
-  try {
-    const supabase = await createClient()
+  return setCompleted(reminderId, false)
+}
 
-    const user = await getAuthUser()
-
-    if (!user) {
-      return { success: false, error: 'Non authentifié' }
-    }
-
-    // Vérifier que la relance appartient à l'utilisateur
-    const { data: reminder } = await supabase
-      .from('reminders')
-      .select('company_id')
-      .eq('id', reminderId)
-      .eq('user_id', user.id)
-      .single()
-
-    if (!reminder) {
-      return { success: false, error: 'Relance non trouvée' }
-    }
-
-    const { error: updateError } = await supabase
-      .from('reminders')
-      .update({ completed_at: null } as never)
-      .eq('id', reminderId)
-      .eq('user_id', user.id)
-
-    if (updateError) {
-      console.error('Error uncompleting reminder:', updateError)
-      return { success: false, error: 'Erreur lors de la réouverture de la relance' }
-    }
-
-    revalidateReminderPages(reminder as ReminderTargets)
-
+async function setCompleted(reminderId: string, completed: boolean): Promise<ActionResult> {
+  return withAppContext(async (ctx) => {
+    const result = await reminders.setReminderCompleted(ctx, reminderId, completed)
+    if (!result.ok) return actionError(result.error)
+    revalidateReminderPages(result.data.companyIds)
     return { success: true }
-  } catch (error) {
-    console.error('Error in uncompleteReminder:', error)
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : 'Erreur inconnue',
-    }
-  }
+  }, NOT_CONNECTED)
 }
 
 export async function deleteReminder(reminderId: string): Promise<ActionResult> {
-  try {
-    const supabase = await createClient()
-
-    const user = await getAuthUser()
-
-    if (!user) {
-      return { success: false, error: 'Non authentifié' }
-    }
-
-    // Vérifier que la relance appartient à l'utilisateur
-    const { data: reminder } = await supabase
-      .from('reminders')
-      .select('company_id')
-      .eq('id', reminderId)
-      .eq('user_id', user.id)
-      .single()
-
-    if (!reminder) {
-      return { success: false, error: 'Relance non trouvée' }
-    }
-
-    const { error: deleteError } = await supabase
-      .from('reminders')
-      .delete()
-      .eq('id', reminderId)
-      .eq('user_id', user.id)
-
-    if (deleteError) {
-      console.error('Error deleting reminder:', deleteError)
-      return { success: false, error: 'Erreur lors de la suppression de la relance' }
-    }
-
-    revalidateReminderPages(reminder as ReminderTargets)
-
+  return withAppContext(async (ctx) => {
+    const result = await reminders.deleteReminder(ctx, reminderId)
+    if (!result.ok) return actionError(result.error)
+    revalidateReminderPages(result.data.companyIds)
     return { success: true }
-  } catch (error) {
-    console.error('Error in deleteReminder:', error)
-    return {
-      success: false,
-      error: error instanceof Error ? error.message : 'Erreur inconnue',
-    }
-  }
+  }, NOT_CONNECTED)
 }
