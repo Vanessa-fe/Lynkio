@@ -7,7 +7,7 @@
  * réelle de chaque colonne.
  */
 import type { MergeDeep } from 'type-fest'
-import type { Database as GeneratedDatabase } from './database.generated'
+import type { Database as GeneratedDatabase, Json } from './database.generated'
 import type { SiteObservations } from '../../supabase/functions/_shared/site-observations'
 import type {
   CompanyInteractionStatus,
@@ -99,6 +99,9 @@ export type Database = MergeDeep<
       }
       Functions: {
         opt_out_by_token: { Args: { p_token: string }; Returns: 'done' | 'invalid' }
+        // Une seule des deux est donnée : la fiche existante OU la fiche à créer (00101) ; le générateur ne
+        // sait pas qu'un paramètre de fonction peut être NULL
+        create_prospect: { Args: { p_company_id: string | null; p_new_company: Json | null; p_contact: Json } }
         set_sophie_preferences: { Args: { p_frequency: SophieFrequency; p_digest: boolean; p_email: boolean }; Returns: undefined }
         preview_my_retention: { Args: { p_months: number }; Returns: { companies: number; contacts: number }[] }
         purge_my_inactive_prospects: { Args: Record<string, never>; Returns: number }

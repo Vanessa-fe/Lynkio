@@ -162,7 +162,17 @@ Renvoie la fiche et la méthode : `registration`, `domain` ou `name`.
       e-mail sortant (dernier échange, « en démarche », étape « Contacté ») ; message noté en un clic puis
       supprimé (étape revenue à « À contacter ») ; brouillon marqué envoyé ; brouillon WhatsApp confirmé après
       une opposition → refusé avec le bon message, brouillon intact. Migration : aucune
-- [ ] 4.3 Prospects : `createProspect` (logique de `createPerson` + doublons), `updateCompany`, `startProspecting`
+- [ ] 4.3 Prospects, en trois PR (tableau des cas validé le 2/12 ; une PR à la fois)
+  - [x] A. `createProspect` + « Nouvelle personne » + rattachement. Migration `00101` (additive, appliquée le 2/12
+        avec feu vert) : `create_prospect` et `attach_individual_to_new_company` écrivent fiche et personne en une
+        seule transaction ; plus aucune compensation (suppression après coup). Tout ce qui peut échouer est vérifié
+        avant d'écrire (profil LinkedIn ou e-mail déjà suivis, fiche introuvable, téléphone). Résultat pour le MCP :
+        `companyCreated` et `matchedBy`. Vrais tests sur le Compte Test : A2, A5 à A14 (dont les trois
+        rattachements) ; A1 par la validation (test node) ; A3 = nom exact (le mode « fiche choisie par
+        identifiant » n'est utilisé par aucun écran, il servira au MCP) ; A4 et la course sur l'e-mail par le test
+        SQL ; A15 vérifiable à l'étape 9 (MCP)
+  - [ ] B. Création depuis le registre et modification d'une entreprise
+  - [ ] C. « Commencer à prospecter » (dont C6 : confirmation sur la carte de Sophie)
 
 ## Étape 4 bis — Secret partagé pour les appels de pg_cron (décidé le 2/12)
 
@@ -229,6 +239,13 @@ secret (voir la dette technique). Change un comportement : feu vert, appliqué e
   d'environnement côté fonction, comparaison à temps constant) ; migration des jobs cron + redéploiement = change
   un comportement
 - `updateReminder` (action) n'est appelée par aucun écran : convertie en 4.1, à supprimer ou à utiliser
+- Formulaire « Ajouter une personne » et fenêtre « Rattacher » : l'indication « Entreprise déjà suivie » ne
+  reconnaît que le nom exact, alors que le serveur applique la règle unique (« nouvelle test43 SARL » annoncée
+  comme nouvelle, puis rattachée à « Nouvelle Test43 »). Comportement juste, indication trompeuse
+- Profil LinkedIn sans index unique : deux ajouts parfaitement simultanés créeraient un doublon (aucun en base le
+  2/12). Index unique partiel possible ; contrainte = change un comportement
+- Chemin « auteur d'un post LinkedIn trouvé par Sophie » (`origin: 'linkedin_post'`) masqué de l'app depuis
+  5876f1a : gardé (testé en node), garder ou retirer à décider
 - `ActionResult` redéfini dans 21 fichiers d'actions hors CRM (account, api-keys, auth, company-import,
   company-lookup, data-retention, feedback, icp, linkedin-sequences, message-style, offer, pipeline-settings,
   prospect-lists, prospection, signal-recommendation, signals, strategies, support, user-profile, whatsapp,
