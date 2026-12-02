@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { ZodError } from 'zod'
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
+import { UNIQUE_VIOLATION } from '@/lib/db-errors'
 import {
   prospectionSettingsSchema,
   type ProspectionSettingsInput,
@@ -243,7 +244,7 @@ export async function linkUnidentifiedOffer(
     })
 
     // Signal déjà présent (offre rattachée deux fois) : sans conséquence
-    if (signalError && signalError.code !== '23505') {
+    if (signalError && signalError.code !== UNIQUE_VIOLATION) {
       console.error('Link unidentified offer signal error:', signalError)
       return { success: false, error: 'Impossible d\'ajouter l\'offre à l\'entreprise' }
     }

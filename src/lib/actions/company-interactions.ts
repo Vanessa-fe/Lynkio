@@ -9,6 +9,7 @@ import {
 } from '@/lib/validations/company'
 import { getAuthUser } from '@/lib/supabase/auth'
 import { captureServerEvent } from '@/lib/posthog-server'
+import { exchangeErrorMessage, isOptedOut, OPTED_OUT_MESSAGE } from '@/lib/db-errors'
 
 type ActionResult = {
   success: boolean
@@ -18,6 +19,7 @@ type ActionResult = {
 /**
  * Enregistre un échange. La date du dernier échange de l'entreprise est mise à jour
  * par un trigger de la base, uniquement pour les échanges effectués (pas les brouillons).
+ * Un échange sortant vers une personne opposée est refusé par la base (migration 00098).
  */
 export async function createCompanyInteraction(
   input: CompanyInteractionInput
@@ -46,8 +48,8 @@ export async function createCompanyInteraction(
     })
 
     if (error) {
-      console.error('Create company interaction error:', error)
-      return { success: false, error: 'Impossible d\'enregistrer l\'échange' }
+      if (!isOptedOut(error)) console.error('Create company interaction error:', error)
+      return { success: false, error: exchangeErrorMessage(error, 'Impossible d\'enregistrer l\'échange') }
     }
 
     captureServerEvent(user.id, 'interaction_created', {
@@ -122,7 +124,7 @@ export async function logContactExchange(
 
     if (!contact) return { success: false, error: 'Personne introuvable' }
     if (contact.opted_out_at && exchange.direction === 'outgoing') {
-      return { success: false, error: 'Cette personne ne souhaite plus être contactée' }
+      return { success: false, error: OPTED_OUT_MESSAGE }
     }
 
     const { error } = await supabase.from('company_interactions').insert({
@@ -136,8 +138,8 @@ export async function logContactExchange(
     })
 
     if (error) {
-      console.error('Log contact exchange error:', error)
-      return { success: false, error: 'Impossible d\'enregistrer l\'échange' }
+      if (!isOptedOut(error)) console.error('Log contact exchange error:', error)
+      return { success: false, error: exchangeErrorMessage(error, 'Impossible d\'enregistrer l\'échange') }
     }
 
     // direction « incoming » : le prospect a répondu
@@ -184,8 +186,8 @@ export async function markCompanyInteractionSent(
       .eq('status', 'draft')
 
     if (error) {
-      console.error('Mark company interaction sent error:', error)
-      return { success: false, error: 'Impossible de marquer le message comme envoyé' }
+      if (!isOptedOut(error)) console.error('Mark company interaction sent error:', error)
+      return { success: false, error: exchangeErrorMessage(error, 'Impossible de marquer le message comme envoyé') }
     }
 
     revalidatePath(`/companies/${companyId}`)

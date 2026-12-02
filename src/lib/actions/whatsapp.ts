@@ -9,6 +9,7 @@ import { getCurrentPlan } from '@/lib/queries/billing'
 import { readWhatsappUsage } from '@/lib/queries/whatsapp'
 import { WHATSAPP_CAP_MESSAGE, WHATSAPP_MAX_LENGTH } from '@/lib/whatsapp'
 import { rememberWrittenMessage } from '@/lib/style-memory'
+import { exchangeErrorMessage, isOptedOut, OPTED_OUT_MESSAGE } from '@/lib/db-errors'
 
 type ActionResult<T = void> = {
   success: boolean
@@ -42,7 +43,7 @@ async function reachableContact(supabase: Supabase, userId: string, contactId: s
     .eq('user_id', userId)
     .maybeSingle()
   if (!contact) return { error: 'Contact introuvable' } as const
-  if (contact.opted_out_at) return { error: 'Cette personne a demandé à ne plus être contactée' } as const
+  if (contact.opted_out_at) return { error: OPTED_OUT_MESSAGE } as const
   if (!contact.phone) return { error: 'Ce contact n’a pas de numéro de téléphone' } as const
   return { contact } as const
 }
@@ -99,8 +100,8 @@ export async function saveWhatsappDraft(input: {
         .select('id')
         .maybeSingle()
       if (error) {
-        console.error('Save WhatsApp draft error:', error)
-        return { success: false, error: 'Impossible d’enregistrer le message' }
+        if (!isOptedOut(error)) console.error('Save WhatsApp draft error:', error)
+        return { success: false, error: exchangeErrorMessage(error, 'Impossible d’enregistrer le message') }
       }
       if (data) {
         revalidatePath(`/companies/${contact.company_id}`)
@@ -125,8 +126,8 @@ export async function saveWhatsappDraft(input: {
       .single()
 
     if (error || !data) {
-      console.error('Create WhatsApp draft error:', error)
-      return { success: false, error: 'Impossible d’enregistrer le message' }
+      if (!isOptedOut(error)) console.error('Create WhatsApp draft error:', error)
+      return { success: false, error: exchangeErrorMessage(error, 'Impossible d’enregistrer le message') }
     }
 
     revalidatePath(`/companies/${contact.company_id}`)
@@ -185,8 +186,8 @@ export async function markWhatsappSent(
       .eq('status', 'draft')
 
     if (error) {
-      console.error('Mark WhatsApp sent error:', error)
-      return { success: false, error: 'Impossible de noter le message comme envoyé' }
+      if (!isOptedOut(error)) console.error('Mark WhatsApp sent error:', error)
+      return { success: false, error: exchangeErrorMessage(error, 'Impossible de noter le message comme envoyé') }
     }
 
     const remembered = await rememberWrittenMessage(supabase, user.id, 'whatsapp', text)

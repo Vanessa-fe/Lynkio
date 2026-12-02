@@ -28,6 +28,7 @@ import { getCurrentPlan } from '@/lib/queries/billing'
 import { NO_ACCESS_MESSAGE, PRO_ONLY_MESSAGE } from '@/lib/billing'
 import { toE164 } from '@/lib/phone'
 import { DEFAULT_COUNTRY, countryLabel, parseCountry } from '@/lib/countries'
+import { insertSkippingOptedOut, UNIQUE_VIOLATION } from '@/lib/db-errors'
 
 type ActionResult<T> = { success: boolean; error?: string; data?: T }
 
@@ -499,7 +500,7 @@ async function applyWaalaxyActivity(
   userId: string,
   stages: StageRow[],
   people: { row: AnalyzedRow; companyId: string; contactId: string }[]
-): Promise<{ exchanges: number; enriched: number; lost: number }> {
+): Promise<{ exchanges: number; optedOut: number; enriched: number; lost: number }> {
   const withActivity = people.filter(({ row }) => row.activity)
 
   const interactions = withActivity.flatMap(({ row, companyId, contactId }) =>
@@ -516,16 +517,14 @@ async function applyWaalaxyActivity(
       occurred_at: `${exchange.date}T12:00:00Z`,
     }))
   )
-  let exchanges = 0
-  for (let start = 0; start < interactions.length; start += INSERT_BATCH_SIZE) {
-    const batch = interactions.slice(start, start + INSERT_BATCH_SIZE)
-    const { error } = await supabase.from('company_interactions').insert(batch)
-    if (error) {
-      console.error('Import Waalaxy exchanges error:', error)
-      break
-    }
-    exchanges += batch.length
-  }
+  // Un message envoyé après l'opposition d'une personne est refusé par la base (migration 00098) :
+  // il est compté à part, sans empêcher l'enregistrement des autres échanges du lot
+  const saved = await insertSkippingOptedOut(interactions, INSERT_BATCH_SIZE, (batch) =>
+    supabase.from('company_interactions').insert(batch)
+  )
+  if (saved.error) console.error('Import Waalaxy exchanges error:', saved.error)
+  const exchanges = saved.inserted
+  const optedOut = saved.optedOut
 
   // Personnes déjà suivies : on complète, sans jamais écraser ce qui est renseigné
   let enriched = 0
@@ -551,7 +550,7 @@ async function applyWaalaxyActivity(
       if (Object.keys(update).length === 0) continue
       const { error } = await supabase.from('company_contacts').update(update).eq('id', contactId).eq('user_id', userId)
       // Un e-mail déjà pris par un autre contact : on garde le reste
-      if (error?.code === '23505' && update.email) {
+      if (error?.code === UNIQUE_VIOLATION && update.email) {
         delete update.email
         if (Object.keys(update).length > 0) {
           const retry = await supabase.from('company_contacts').update(update).eq('id', contactId).eq('user_id', userId)
@@ -589,7 +588,7 @@ async function applyWaalaxyActivity(
       .is('next_action', null)
   }
 
-  return { exchanges, enriched, lost }
+  return { exchanges, optedOut, enriched, lost }
 }
 
 /**
@@ -610,8 +609,8 @@ export async function importCompanies(
     contacts: number
     skippedContacts: number
     list: { id: string; name: string; added: number } | null
-    // Export Waalaxy : échanges notés, personnes complétées, fiches passées en « Perdu »
-    waalaxy: { exchanges: number; enriched: number; lost: number } | null
+    // Export Waalaxy : échanges notés (et refusés pour opposition), personnes complétées, fiches passées en « Perdu »
+    waalaxy: { exchanges: number; optedOut: number; enriched: number; lost: number } | null
   }>
 > {
   try {

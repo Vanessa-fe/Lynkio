@@ -3,6 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { ZodError } from 'zod'
 import { createClient } from '@/lib/supabase/server'
+import { UNIQUE_VIOLATION } from '@/lib/db-errors'
 import {
   messageSettingsSchema,
   onboardingSchema,
@@ -133,7 +134,7 @@ export async function completeOnboarding(data: OnboardingInput): Promise<ActionR
           departments: search.departments,
         },
       })
-      if (strategyError && strategyError.code !== '23505') console.error('Error creating the first search:', strategyError)
+      if (strategyError && strategyError.code !== UNIQUE_VIOLATION) console.error('Error creating the first search:', strategyError)
 
       const { data: settings } = await supabase
         .from('prospection_settings')

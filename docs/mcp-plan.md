@@ -1,0 +1,136 @@
+# Serveur MCP de Filonea — plan validé
+
+Plan validé le 2 décembre 2026. Les cases sont cochées au fur et à mesure des livraisons.
+Analyse de départ (logique métier, RLS, `service_role`, authentification) : voir l'historique de la conversation
+du 2/12 ; les constats utiles sont repris ici.
+
+**Objectif** : les assistants des utilisatrices (Claude, ChatGPT…) lisent et écrivent dans leur CRM Filonea.
+Exemple : « ajoute cette mission dans Filonea et programme une relance jeudi ».
+
+---
+
+## 0. Décisions
+
+| # | Décision |
+|---|---|
+| 1 | Priorité avant le MCP : la règle d'opposition RGPD vit dans la base (trigger), pour toutes les portes d'entrée |
+| 2 | Pas de clés API MCP. Tests V1 avec un JWT Supabase (Compte Test) en `Bearer` ; puis OAuth (serveur OAuth Supabase) |
+| 3 | Services par injection de dépendance : `{ supabase, userId, via }` → `Result` typé. `revalidatePath`, PostHog et erreurs de formulaire restent dans les server actions |
+| 4 | Une seule règle de détection des doublons (fonction SQL) |
+| 5 | Lectures partagées avec Sophie : une vue et une fonction SQL en *security invoker* |
+| 6 | `create_prospect` reprend la logique de `createPerson`, après l'unification des doublons |
+| 7 | Colonne `companies.source_url`, affichée sur la fiche |
+| 8 | Écritures directes (Claude demande déjà l'accord), traçabilité `mcp`, annotations `readOnlyHint` sur les lectures |
+| 9 | Route MCP exclue de `proxy.ts` |
+| 10 | MCP ouvert à toutes les offres (compte actif) |
+
+### Vérifications faites le 2/12 (documentation)
+
+- **SDK** : `@modelcontextprotocol/server` 2.4.0 (v2 stable depuis juillet 2026, spec 2026-07-28 + anciennes versions).
+  `createMcpHandler()` répond à une `Request` web standard, sans état par défaut, `responseMode: 'json'`. Zod 4, Node 20+.
+  Pas de doc Next.js/Netlify : l'étape 7 valide le branchement.
+- **Netlify** : fonctions coupées entre 10 et 30 s selon les sources ; nos outils durent moins d'une seconde.
+- **Serveur OAuth Supabase** : bêta, toutes offres. Code + PKCE, refresh, enregistrement dynamique (DCR). Page de
+  consentement hébergée par Filonea. Jetons = JWT Supabase + claim `client_id` : la RLS s'applique.
+- **Connecteurs Claude** : Streamable HTTP, OAuth par DCR (« Register automatically »). Retour :
+  `https://claude.ai/api/mcp/auth_callback`. Exige `401` + `WWW-Authenticate: Bearer resource_metadata=…`.
+- **Points d'attention** : un jeton OAuth vaut une session complète (durcissement O1 obligatoire) ; audience
+  `authenticated`, non liée à l'URL du MCP ; Site URL = prod, donc OAuth testable seulement en ligne.
+
+---
+
+## Étape 1 — Opposition RGPD dans la base
+
+Règle : un échange **sortant** lié à un contact opposé est refusé s'il est daté de l'opposition ou après.
+Types concernés : `email`, `linkedin_message`, `whatsapp`, `call`, `meeting`. Exclus : `note`, `system_event`.
+Sur `UPDATE`, contrôle seulement si le statut passe à `done`, ou si `occurred_at`, `contact_id` ou `direction` changent.
+
+- [x] Mesure avant migration : 0 échange sortant après une opposition (0 contact opposé en base, 2/12)
+- [x] 1.1 Migration `00098` : fonction + trigger sur `company_interactions`, code d'erreur `FLOPT` (appliquée le 2/12)
+- [x] 1.2 `src/lib/db-errors.ts` : codes d'erreur de la base à un seul endroit (`UNIQUE_VIOLATION` remplace
+      7 copies), traduction en message ; message d'opposition unifié (WhatsApp compris)
+- [x] 1.3 Import Waalaxy : un échange refusé ne fait plus échouer tout le lot (reprise ligne par ligne, compteur affiché)
+- [x] 1.4 Tests : `supabase/tests/opt_out_exchanges.sql` (12 cas) + `src/lib/__checks__/db-errors.check.ts` (6 cas)
+- [x] 1.5 Vrai test sur le Compte Test : personne opposée pendant que le formulaire est ouvert → message affiché,
+      rien d'enregistré (fiche de test supprimée ensuite)
+
+Constat du test : le formulaire complet ne propose déjà pas les personnes opposées. Le trou réel était la course
+(la personne clique sur le lien « ne plus être contacté » pendant que la fiche est ouverte) et les écritures hors
+écran (Sophie, imports, futur MCP) : le trigger couvre ces cas.
+
+## Étape 2 — Fondations de la couche de services
+
+- [ ] `src/lib/services/types.ts` : `ServiceContext = { supabase, userId, via: 'app' | 'mcp' }`, `Result<T>`, codes d'erreur
+- [ ] `src/lib/actions/result.ts` : `ActionResult` unique + traduction `Result` → `ActionResult` (dont `field`)
+- [ ] Fonctions communes : étape par défaut, normalisation du téléphone
+- Signatures des server actions inchangées : aucun composant touché
+
+## Étape 3 — Une seule règle de doublons
+
+Ordre : 1. identifiant officiel (pays + numéro) = certain ; 2. domaine du site (calcul de `website_domain`) = certain ;
+3. nom identique, organisations seulement, sans contradiction (pas d'autre SIREN ni d'autre site) = probable.
+Comparaison des noms : sans casse, espaces, accents ni formes juridiques courantes (SAS, SASU, SARL, SA, EURL, SNC,
+SCI, SELARL, EI, EIRL ; Belgique : SRL, SPRL, SC, SCRL, SComm, SNC, ASBL, NV, BV, BVBA, CV, VZW).
+Renvoie la fiche et la méthode : `registration`, `domain` ou `name`.
+
+- [ ] 3.1 Fonction `match_companies(p_candidates jsonb)` (*security invoker*, par lots) + tests SQL
+- [ ] 3.2 Services Next (formulaire entreprise, nouvelle personne, rattachement)
+- [ ] 3.3 Recherche de Sophie (`prospection-run`) + redéploiement de la fonction
+- [ ] 3.4 Import CSV
+
+| Porte d'entrée | Certain | Probable |
+|---|---|---|
+| Formulaire entreprise | refus | ignoré (comme aujourd'hui) |
+| Nouvelle personne | réutilise la fiche | réutilise la fiche |
+| MCP `create_prospect` | renvoie la fiche existante | idem |
+| Recherche de Sophie | ignore | ignore |
+| Import CSV | « déjà suivie » | ignoré (comme aujourd'hui) |
+
+## Étape 4 — Services, un domaine à la fois
+
+- [ ] 4.1 Relances (et correction des `as never`, message zod brut)
+- [ ] 4.2 Échanges (`logContactExchange` et WhatsApp perdent leur vérification en double)
+- [ ] 4.3 Prospects : `createProspect` (logique de `createPerson` + doublons), `updateCompany`, `startProspecting`
+
+## Étape 5 — `source_url` et traçabilité
+
+- [ ] `companies.source_url` (http/https, 2 000 caractères), formulaire + « Voir l'annonce » sur la fiche
+- [ ] `sourceName` rattaché à une source existante seulement, jamais créée automatiquement
+- [ ] `companies.origin = 'mcp'` (badge de provenance), `company_contacts.data_source = 'mcp'`
+- [ ] `created_via` (`app` | `mcp`) sur `company_interactions` et `reminders`, affiché « via un assistant IA »
+
+## Étape 6 — Lectures partagées avec Sophie
+
+- [ ] Vue `reminders_open` (`security_invoker = true`) : relances ouvertes, fiche, `due_on` (Paris), `is_due`
+- [ ] Fonction `search_prospects(p_query, p_stage_kinds, p_limit)` (*security invoker*, `search_path = ''`)
+- [ ] (Facultatif, en fin de plan) Sophie utilise ces deux lectures
+
+## Étapes 7 à 10 — Serveur MCP (V1, JWT en Bearer)
+
+- [ ] 7 `proxy.ts` exclut `/api/mcp` et `/.well-known/` ; squelette `src/app/api/mcp/route.ts` ; client Supabase créé
+      avec le jeton (`src/lib/supabase/token.ts`) ; `401` + `WWW-Authenticate` ; script `scripts/jeton-test.mjs`
+- [ ] 8 Lectures : `search_prospects`, `get_prospect`, `list_follow_ups_due` (`readOnlyHint: true`, `openWorldHint: false`)
+- [ ] 9 Écritures : `create_prospect` (`idempotentHint: true`, renvoie `alreadyExisted` et `matchedBy`),
+      `log_interaction`, `schedule_follow_up` (date `AAAA-MM-JJ`, 9 h Paris, renvoyée en toutes lettres)
+- [ ] 10 Limite de débit (`hit_my_rate_limit`) ; journal `mcp_tool_calls` (outil, réussite, code d'erreur, durée,
+      `client_id`, jamais les arguments) avec index `(user_id, created_at)` pour compter les appels par mois ;
+      purge à 90 jours ; compte inactif refusé
+
+## Étapes O1 à O5 — OAuth (V2)
+
+- [ ] O1 Durcissement : RLS restrictive pour les jetons avec `client_id` (aucun `DELETE`, tables CRM seulement),
+      garde dans les fonctions Supabase sensibles, inventaire des RPC `SECURITY DEFINER`, API Auth vérifiée
+- [ ] O2 Page `/oauth/consent` + « Paramètres > Assistants connectés » (liste et révocation)
+- [ ] O3 Métadonnées RFC 9728 pour `https://filonea.fr/api/mcp`
+- [ ] O4 Réglages Supabase (Vanessa) : OAuth Server, Authorization Path `/oauth/consent`, DCR
+- [ ] O5 Test dans Claude avec le Compte Test, après mise en ligne
+
+---
+
+## Dette technique repérée (non corrigée sauf mention)
+
+- Règle de doublons en 4 versions (corrigé à l'étape 3) ; recherche de Sophie par SIREN sans le pays (étape 3)
+- Message d'opposition formulé de deux façons (étape 1)
+- Politiques RLS de `reminders` (rôle `public`, `auth.uid()` non encapsulé)
+- Plusieurs actions s'appuient sur la RLS sans vérifier l'utilisatrice (`updateCompanyContact`, `deleteCompanyInteraction`…)
+- `service_role` dans `.env.local` alors que l'app ne la lit pas

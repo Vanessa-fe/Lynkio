@@ -2,6 +2,7 @@
 
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
+import { UNIQUE_VIOLATION } from '@/lib/db-errors'
 import { getAuthUser } from '@/lib/supabase/auth'
 import { captureServerError, captureServerEvent } from '@/lib/posthog-server'
 import { linkedinPaceSchema, type LinkedinPaceInput } from '@/lib/validations/linkedin'
@@ -14,7 +15,6 @@ type ActionResult<T = void> = {
   data?: T
 }
 
-const UNIQUE_VIOLATION = '23505'
 const MAX_MESSAGE_LENGTH = 2000
 const MAX_ANGLE_LENGTH = 500
 const MAX_APPROVALS_PER_CALL = 200
