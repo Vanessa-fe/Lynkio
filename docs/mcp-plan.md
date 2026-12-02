@@ -141,7 +141,13 @@ Renvoie la fiche et la méthode : `registration`, `domain` ou `name`.
 
 ## Étape 4 — Services, un domaine à la fois
 
-- [ ] 4.1 Relances (et correction des `as never`, message zod brut)
+- [x] 4.1 Relances : `services/reminders.ts` (création, modification, faite / rouverte, suppression), actions
+      réduites au rafraîchissement des pages et aux statistiques. Les 4 `as never` venaient de la date validée
+      (objet `Date`) envoyée telle quelle : convertie en ISO, plus aucune conversion forcée. Message zod brut
+      remplacé par `validate()` (premier message lisible). `withAppContext` (`actions/context.ts`) : connexion,
+      contexte et erreur inattendue en un seul endroit, réutilisé en 4.2 et 4.3. Clôture et suppression en une
+      requête au lieu de deux. Vrai test sur le Compte Test (création, faite, rouverte, supprimée ; création
+      depuis une fiche, affichée aussitôt sur la fiche). Migration : aucune
 - [ ] 4.2 Échanges (`logContactExchange` et WhatsApp perdent leur vérification en double)
 - [ ] 4.3 Prospects : `createProspect` (logique de `createPerson` + doublons), `updateCompany`, `startProspecting`
 
@@ -190,6 +196,7 @@ Renvoie la fiche et la méthode : `registration`, `domain` ou `name`.
 - Politiques RLS de `reminders` (rôle `public`, `auth.uid()` non encapsulé)
 - Plusieurs actions s'appuient sur la RLS sans vérifier l'utilisatrice (`deleteCompanyInteraction`, `setCompanyContactOptOut`…) ; `updateCompanyContact` corrigé à l'étape 2
 - `service_role` dans `.env.local` alors que l'app ne la lit pas
+- `updateReminder` (action) n'est appelée par aucun écran : convertie en 4.1, à supprimer ou à utiliser
 - `ActionResult` redéfini dans 21 fichiers d'actions hors CRM (account, api-keys, auth, company-import,
   company-lookup, data-retention, feedback, icp, linkedin-sequences, message-style, offer, pipeline-settings,
   prospect-lists, prospection, signal-recommendation, signals, strategies, support, user-profile, whatsapp,

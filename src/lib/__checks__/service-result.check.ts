@@ -36,3 +36,16 @@ test('un téléphone illisible s’affiche sous le champ téléphone', () => {
     field: 'phone',
   })
 })
+
+test('validate : données validées, ou message lisible du premier problème', async () => {
+  const { z } = await import('zod')
+  const { validate } = await import('../services/types.ts')
+  const schema = z.object({ title: z.string().min(1, 'Le titre est requis'), dueAt: z.coerce.date() })
+  const valid = validate(schema, { title: 'Relancer', dueAt: '2026-12-04T08:00:00.000Z' })
+  assert.equal(valid.ok, true)
+  assert.ok(valid.ok && valid.data.dueAt instanceof Date)
+  assert.deepEqual(validate(schema, { title: '', dueAt: '2026-12-04' }), {
+    ok: false,
+    error: { code: 'invalid', message: 'Le titre est requis' },
+  })
+})

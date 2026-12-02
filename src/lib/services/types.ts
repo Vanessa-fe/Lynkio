@@ -10,6 +10,7 @@
 // Sans import à l'exécution (types seulement) : testé par `npm run check`.
 
 import type { SupabaseClient } from '@supabase/supabase-js'
+import type { z } from 'zod'
 import type { Database } from '@/types/database'
 
 /** Porte d'entrée qui écrit : l'application (écrans, actions de Sophie confirmées) ou un assistant via MCP */
@@ -45,4 +46,14 @@ export function ok<T>(data?: T): Result<T | undefined> {
 
 export function fail(code: ServiceErrorCode, message: string): { ok: false; error: ServiceError } {
   return { ok: false, error: { code, message } }
+}
+
+/**
+ * Valide une entrée avec son schéma zod. Une erreur donne le message du premier problème (« Le titre est
+ * requis »), jamais le détail technique de zod.
+ */
+export function validate<S extends z.ZodType>(schema: S, input: unknown): Result<z.output<S>> {
+  const parsed = schema.safeParse(input)
+  if (parsed.success) return ok(parsed.data)
+  return fail('invalid', parsed.error.issues[0]?.message ?? 'Données invalides')
 }
