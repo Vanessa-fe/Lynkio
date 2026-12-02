@@ -3,7 +3,7 @@
 import { randomUUID } from 'crypto'
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
-import { contactDisplayName, normalizeLinkedinProfileUrl, toWebsiteDomain } from '@/lib/validations/company'
+import { contactDisplayName, normalizeLinkedinProfileUrl } from '@/lib/validations/company'
 import {
   MAX_IMPORT_ROWS,
   companyImportRowSchema,
@@ -29,6 +29,8 @@ import { NO_ACCESS_MESSAGE, PRO_ONLY_MESSAGE } from '@/lib/billing'
 import { toE164 } from '@/lib/phone'
 import { DEFAULT_COUNTRY, countryLabel, parseCountry } from '@/lib/countries'
 import { insertSkippingOptedOut, UNIQUE_VIOLATION } from '@/lib/db-errors'
+import { matchCompanyRefs } from '@/lib/services/companies'
+import type { CompanyCandidate, CompanyRef } from '../../../supabase/functions/_shared/company-match'
 
 type ActionResult<T> = { success: boolean; error?: string; data?: T }
 
@@ -132,7 +134,8 @@ const personKey = (firstName: string | null, lastName: string | null) =>
 /**
  * Valide chaque ligne et décide de ce qu'elle deviendra (voir ImportRowStatus).
  * Une personne est reconnue à son profil LinkedIn, à son e-mail ou au nom de sa fiche
- * de personne seule ; une entreprise à son SIREN, au domaine de son site ou à son nom.
+ * de personne seule ; une entreprise par la règle unique des doublons (identifiant officiel,
+ * site, ou nom sans contradiction), parmi les fiches existantes et les lignes plus haut.
  * Export Waalaxy : prépare aussi les échanges à noter, sans ceux déjà notés.
  * Utilisée par l'aperçu ET par l'import, qui ne fait pas confiance à l'aperçu.
  */
@@ -168,7 +171,7 @@ async function analyzeRows(rawRows: Record<string, string>[]): Promise<AnalyzedR
   const emails = validRows.map((row) => row.contactEmail).filter((email): email is string => !!email)
 
   const [{ data: existing, error }, byLinkedin, byEmail] = await Promise.all([
-    supabase.from('companies').select('id, name, kind, country, registration_id, website_domain').eq('user_id', user.id),
+    supabase.from('companies').select('id, name, kind').eq('user_id', user.id),
     contactsWhere(supabase, user.id, 'linkedin_url', linkedinValues),
     contactsWhere(supabase, user.id, 'email', emails),
   ])
@@ -194,22 +197,47 @@ async function analyzeRows(rawRows: Record<string, string>[]): Promise<AnalyzedR
     if (contact.email) people.email.set(contact.email.toLowerCase(), value)
   }
 
-  // Entreprises (et personnes seules, à part) : fiche existante ou ligne qui la crée.
-  // Un identifiant officiel n'a de sens que dans son pays (même règle que l'index uq_companies_registration)
+  // Fiche existante, ou ligne du fichier qui la crée
   type Known = { ref: FicheRef; name: string }
-  const registrationKey = (country: string, registrationId: string) => `${country}|${registrationId}`
-  const fiches = {
-    registrations: new Map<string, Known>(),
-    domains: new Map<string, Known>(),
-    organizations: new Map<string, Known>(),
-    individuals: new Map<string, Known>(),
+
+  // Entreprises : la règle unique des doublons (fonction SQL match_company_refs, migration 00100) compare,
+  // en un seul appel, chaque ligne aux fiches existantes ET aux lignes plus haut dans le fichier : même
+  // identifiant officiel dans le même pays, même site, ou même nom sans contradiction
+  const orgCandidates: { rowIndex: number; candidate: CompanyCandidate }[] = []
+  parsedRows.forEach(({ parsed }, rowIndex) => {
+    if (!parsed.success) return
+    const fiche = importRowFiche(parsed.data)
+    if (fiche.kind !== 'organization') return
+    const { website, registrationId, country } = parsed.data
+    orgCandidates.push({ rowIndex, candidate: { name: fiche.name, website, registrationId, country } })
+  })
+  const companyRefs = await matchCompanyRefs(
+    { supabase, userId: user.id },
+    orgCandidates.map(({ candidate }) => candidate)
+  )
+  if (!companyRefs.ok) return { error: companyRefs.error.message }
+  const refsByRow = new Map(orgCandidates.map(({ rowIndex }, index) => [rowIndex, companyRefs.data[index] ?? []]))
+  const rowOfCandidate = orgCandidates.map(({ rowIndex }) => rowIndex)
+
+  // Fiche de chaque ligne d'entreprise déjà analysée : rejointe (existante ou créée plus haut), ou créée par elle
+  const ficheOfRow = new Map<number, Known>()
+  // Première référence dont on connaît la fiche. Une ligne plus haut écartée avant d'avoir une fiche (personne
+  // déjà connue, par exemple) ne compte pas ; une ligne qui a rejoint une fiche existante y renvoie.
+  const firstKnownFiche = (refs: CompanyRef[]): Known | undefined => {
+    for (const ref of refs) {
+      if ('companyId' in ref) return { ref: { companyId: ref.companyId }, name: ref.companyName }
+      const earlier = ficheOfRow.get(rowOfCandidate[ref.earlierIndex]!)
+      if (earlier) return earlier
+    }
+    return undefined
   }
+
+  // Personnes seules : leur propre règle, leur nom (fiches existantes et lignes plus haut)
+  const individuals = new Map<string, Known>()
   for (const company of existing ?? []) {
-    const known: Known = { ref: { companyId: company.id }, name: company.name }
-    if (company.registration_id) fiches.registrations.set(registrationKey(company.country, company.registration_id), known)
-    if (company.website_domain) fiches.domains.set(company.website_domain, known)
-    const names = company.kind === 'individual' ? fiches.individuals : fiches.organizations
-    names.set(company.name.trim().toLowerCase(), known)
+    if (company.kind === 'individual') {
+      individuals.set(company.name.trim().toLowerCase(), { ref: { companyId: company.id }, name: company.name })
+    }
   }
 
   // Personnes rattachées à chaque fiche créée par le fichier (pour repérer les répétitions)
@@ -249,7 +277,7 @@ async function analyzeRows(rawRows: Record<string, string>[]): Promise<AnalyzedR
 
     // 1 bis. Une personne seule déjà suivie, du même nom (saisie sans profil ni e-mail)
     const personName = personKey(row.contactFirstName, row.contactLastName)
-    const alone = personName ? fiches.individuals.get(personName) : undefined
+    const alone = personName ? individuals.get(personName) : undefined
     if (alone && 'companyId' in alone.ref) {
       const hint = row.name ? ` : le fichier indique l'entreprise ${row.name}, rattachez-la depuis sa fiche si besoin` : ''
       return {
@@ -264,16 +292,14 @@ async function analyzeRows(rawRows: Record<string, string>[]): Promise<AnalyzedR
     if (profile) people.linkedin.set(profile, inFilePerson)
     if (row.contactEmail) people.email.set(row.contactEmail, inFilePerson)
 
-    // 2. Sa fiche existe-t-elle déjà ?
-    const domain = toWebsiteDomain(row.website)
+    // 2. Sa fiche existe-t-elle déjà (dans Filonea, ou créée plus haut dans le fichier) ?
     const match =
       fiche.kind === 'individual'
-        ? fiches.individuals.get(fiche.name.toLowerCase())
-        : (row.registrationId && fiches.registrations.get(registrationKey(row.country, row.registrationId))) ||
-          (domain && fiches.domains.get(domain)) ||
-          fiches.organizations.get(fiche.name.toLowerCase())
+        ? individuals.get(fiche.name.toLowerCase())
+        : firstKnownFiche(refsByRow.get(index) ?? [])
 
     if (match) {
+      if (fiche.kind === 'organization') ficheOfRow.set(index, match)
       // Personne seule déjà dans le fichier, ou entreprise sans personne à ajouter
       if (fiche.kind === 'individual' || !hasContact(row)) {
         const message = 'line' in match.ref ? `Déjà plus haut dans le fichier (ligne ${match.ref.line})` : `Déjà dans Filonea : ${match.name}`
@@ -298,10 +324,8 @@ async function analyzeRows(rawRows: Record<string, string>[]): Promise<AnalyzedR
 
     // 3. Nouvelle fiche : les lignes suivantes pourront la rejoindre
     const created: Known = { ref: { line }, name: fiche.name }
-    if (row.registrationId) fiches.registrations.set(registrationKey(row.country, row.registrationId), created)
-    if (domain) fiches.domains.set(domain, created)
-    const names = fiche.kind === 'individual' ? fiches.individuals : fiches.organizations
-    names.set(fiche.name.toLowerCase(), created)
+    if (fiche.kind === 'individual') individuals.set(fiche.name.toLowerCase(), created)
+    else ficheOfRow.set(index, created)
     namesByLine.set(line, new Set([personName].filter(Boolean)))
 
     return { ...base, status: 'ready', message: null }

@@ -119,7 +119,14 @@ Renvoie la fiche et la méthode : `registration`, `domain` ou `name`.
   - [ ] Vrai test : une recherche lancée sur le Compte Test après redéploiement
   - Correction de l'analyse du 2/12 : la recherche de Sophie comparait bien le SIREN **avec** le pays
     (`knownSirens`). La version sans pays était `findExistingCompany`, du code mort
-- [ ] 3.4 Import CSV
+- [x] 3.4 Import CSV. Migration `00100` (appliquée le 2/12, feu vert de Vanessa) : `match_company_refs`, cœur de
+      la règle, compare chaque ligne aux fiches ET aux lignes plus haut du fichier ; `company_match_candidates`
+      (lecture des candidats) ; `match_companies` réécrite au-dessus du cœur, résultats identiques (son test
+      d'origine passe sans modification). L'import choisit la première référence dont il connaît la fiche
+      (une ligne qui a rejoint une fiche existante y renvoie les suivantes). Personnes seules : règle à part,
+      par leur nom. Aperçus comparés avant/après : fichier construit (4 défauts corrigés, 8 lignes identiques),
+      deux fichiers belges (24 lignes identiques). Vrai import sur le Compte Test (3 fiches, 8 personnes, toutes
+      à la bonne place), fiches de test supprimées. 500 lignes : 52 ms
 
 | Porte d'entrée | Certain | Probable |
 |---|---|---|
@@ -172,7 +179,7 @@ Renvoie la fiche et la méthode : `registration`, `domain` ou `name`.
 
 ## Dette technique repérée (non corrigée sauf mention)
 
-- Règle de doublons en 4 versions (corrigé à l'étape 3)
+- ~~Règle de doublons en 4 versions~~ : corrigé à l'étape 3 (3.1 à 3.4)
 - Deux normalisations de nom proches : `company_name_key` (SQL, doublons) et `normalizeCompanyName`
   (`prospection-run/rules.ts`, repérage des cabinets de recrutement, plateformes et ESN par liste de noms, avec
   sa propre liste de formes juridiques). Usages différents, mais la liste des formes juridiques pourrait diverger
