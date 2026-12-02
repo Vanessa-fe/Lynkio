@@ -1,4 +1,5 @@
 import { DEFAULT_COUNTRY } from '@/lib/countries'
+import { contactDisplayName, normalizeLinkedinProfileUrl } from '@/lib/validations/company'
 import { INVALID_PHONE_MESSAGE, toE164 } from '@/lib/phone'
 import { fail, ok, type ReadContext, type Result } from './types'
 
@@ -27,4 +28,43 @@ export async function contactPhone(
 
   const phone = toE164(raw, country)
   return phone ? ok(phone) : fail('invalid_phone', INVALID_PHONE_MESSAGE)
+}
+
+/** Personne déjà suivie : son nom et la fiche où elle se trouve */
+export type KnownContact = { id: string; name: string; companyId: string }
+
+/** Personne déjà suivie avec ce profil LinkedIn (comparé au format standard), ou null */
+export async function findContactByLinkedin(
+  { supabase, userId }: ReadContext,
+  linkedinUrl: string | null | undefined
+): Promise<KnownContact | null> {
+  const profile = normalizeLinkedinProfileUrl(linkedinUrl)
+  if (!profile) return null
+  const { data } = await supabase
+    .from('company_contacts')
+    .select('id, first_name, last_name, company_id')
+    .eq('user_id', userId)
+    .eq('linkedin_url', profile)
+    .limit(1)
+    .maybeSingle()
+  return data ? { id: data.id, name: contactDisplayName(data), companyId: data.company_id } : null
+}
+
+/**
+ * Personne déjà suivie avec cet e-mail (sans tenir compte des majuscules, comme l'index unique
+ * uq_company_contacts_email), ou null
+ */
+export async function findContactByEmail(
+  { supabase, userId }: ReadContext,
+  email: string | null | undefined
+): Promise<KnownContact | null> {
+  if (!email) return null
+  const { data } = await supabase
+    .from('company_contacts')
+    .select('id, first_name, last_name, email, company_id')
+    .eq('user_id', userId)
+    .ilike('email', email.replace(/[\\%_]/g, '\\$&'))
+    .limit(1)
+    .maybeSingle()
+  return data ? { id: data.id, name: contactDisplayName(data), companyId: data.company_id } : null
 }

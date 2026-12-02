@@ -2253,6 +2253,10 @@ export type Database = {
         Args: { p_company_id: string; p_individual_id: string }
         Returns: undefined
       }
+      attach_individual_to_new_company: {
+        Args: { p_individual_id: string; p_new_company: Json }
+        Returns: string
+      }
       brevo_contact: { Args: { p_user_id: string }; Returns: Json }
       claim_due_prospection_runs: {
         Args: { p_limit?: number }
@@ -2314,6 +2318,14 @@ export type Database = {
           p_tz: string
         }
         Returns: string
+      }
+      create_prospect: {
+        Args: { p_company_id: string; p_contact: Json; p_new_company: Json }
+        Returns: {
+          company_created: boolean
+          company_id: string
+          contact_id: string
+        }[]
       }
       default_stage_role: { Args: { p_name: string }; Returns: string }
       delete_my_api_key: { Args: { p_provider: string }; Returns: undefined }
