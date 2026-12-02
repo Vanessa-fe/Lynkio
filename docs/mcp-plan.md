@@ -164,6 +164,17 @@ Renvoie la fiche et la méthode : `registration`, `domain` ou `name`.
       une opposition → refusé avec le bon message, brouillon intact. Migration : aucune
 - [ ] 4.3 Prospects : `createProspect` (logique de `createPerson` + doublons), `updateCompany`, `startProspecting`
 
+## Étape 4 bis — Secret partagé pour les appels de pg_cron (décidé le 2/12)
+
+Avant le serveur MCP : `prospection-run` (mode « scheduled ») et `sophie-email` sont appelées par pg_cron sans
+secret (voir la dette technique). Change un comportement : feu vert, appliqué et redéployé ensemble.
+
+- [ ] Secret rangé dans le coffre de Supabase (Vault), lu par les tâches pg_cron et envoyé dans un en-tête
+- [ ] Même secret en variable d'environnement des deux fonctions ; comparaison à temps constant ; refus sans lui
+- [ ] Migration des deux tâches pg_cron + redéploiement des deux fonctions, au même moment
+- [ ] Vrai test : un appel sans secret est refusé ; la tâche planifiée passe toujours (recherche du Compte Test,
+      e-mails en attente)
+
 ## Étape 5 — `source_url` et traçabilité
 
 - [ ] `companies.source_url` (http/https, 2 000 caractères), formulaire + « Voir l'annonce » sur la fiche
@@ -209,7 +220,7 @@ Renvoie la fiche et la méthode : `registration`, `domain` ou `name`.
 - Politiques RLS de `reminders` (rôle `public`, `auth.uid()` non encapsulé)
 - Plusieurs actions s'appuient sur la RLS sans vérifier l'utilisatrice (`deleteCompanyInteraction`, `setCompanyContactOptOut`…) ; `updateCompanyContact` corrigé à l'étape 2
 - `service_role` dans `.env.local` alors que l'app ne la lit pas
-- **Sécurité, à planifier** : `prospection-run` (mode « scheduled ») et `sophie-email` sont déployées sans
+- **Sécurité, planifiée à l'étape 4 bis** : `prospection-run` (mode « scheduled ») et `sophie-email` sont déployées sans
   vérification JWT et appelées par pg_cron **sans secret**. N'importe qui peut les appeler. Effet limité par
   conception : elles ne traitent que le travail déjà arrivé à échéance, réservé de façon atomique
   (`claim_due_prospection_runs`, `claim_sophie_emails`, exécutables par `service_role` seulement, vérifié le 2/12) :
