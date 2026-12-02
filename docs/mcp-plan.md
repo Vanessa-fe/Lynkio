@@ -107,7 +107,7 @@ Renvoie la fiche et la méthode : `registration`, `domain` ou `name`.
       (« atelier verif doublons » rejoint « Atelier Vérif Doublons SARL » ; avant, un doublon était créé).
       Types de la base régénérés (24 tables et fonctions manquaient). Vrai test des trois chemins sur le
       Compte Test, depuis un serveur lancé dans un worktree. Migration : aucune
-- [ ] 3.3 Recherche de Sophie (`prospection-run`) + redéploiement de la fonction
+- [x] 3.3 Recherche de Sophie (`prospection-run`) + redéploiement de la fonction
   - [x] Code : `knownCompanies` (`store.ts`) appelle `match_companies` pour une page entière ; créations BODACC et
         recherche par profil envoient SIREN + nom, reprises le SIREN seul (nom inconnu à ce moment). Écart noté
         « Déjà dans vos entreprises (même nom) » quand la fiche est reconnue par le nom. Traduction partagée
@@ -115,8 +115,11 @@ Renvoie la fiche et la méthode : `registration`, `domain` ou `name`.
         `findExistingCompany` (jamais appelée) et `domainFromUrl`
   - [x] Vérifié : fonction compilée sans erreur (tsc, globales Deno déclarées) ; version déployée n° 57
         identique à `main` (17 fichiers) ; avec `service_role`, les 306 SIREN du Compte Test reconnus
-  - [ ] Redéploiement de `prospection-run` (change un comportement : feu vert de Vanessa, après fusion)
-  - [ ] Vrai test : une recherche lancée sur le Compte Test après redéploiement
+  - [x] Redéploiement de `prospection-run` le 2/12 après fusion de #206 et #207, feu vert de Vanessa : version 58
+        (`verify_jwt` toujours désactivé, la version 57 était identique à `main` avant)
+  - [x] Vrai test : recherche lancée sur le Compte Test (52 s, 69 entreprises vues, 20 créées, 19 écartées,
+        aucune erreur) ; aucune fiche en double ensuite. Aucun homonyme rencontré : le motif « Déjà dans vos
+        entreprises (même nom) » est à surveiller dans `pipeline_runs.details.skip_reasons` des prochains passages
   - Correction de l'analyse du 2/12 : la recherche de Sophie comparait bien le SIREN **avec** le pays
     (`knownSirens`). La version sans pays était `findExistingCompany`, du code mort
 - [ ] 3.4 Import CSV
