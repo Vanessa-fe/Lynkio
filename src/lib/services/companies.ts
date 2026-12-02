@@ -1,4 +1,11 @@
-import { toMatches, toSqlCandidates, type CompanyCandidate, type CompanyMatch } from '../../../supabase/functions/_shared/company-match'
+import {
+  toMatches,
+  toRefs,
+  toSqlCandidates,
+  type CompanyCandidate,
+  type CompanyMatch,
+  type CompanyRef,
+} from '../../../supabase/functions/_shared/company-match'
 import { fail, ok, type ReadContext, type Result } from './types'
 
 /**
@@ -26,4 +33,25 @@ export async function matchCompanies(
 export async function matchCompany(ctx: ReadContext, candidate: CompanyCandidate): Promise<Result<CompanyMatch | null>> {
   const result = await matchCompanies(ctx, [candidate])
   return result.ok ? ok(result.data[0] ?? null) : result
+}
+
+/**
+ * Pour un lot (import CSV) : les références de chaque candidat, fiches du compte et candidats plus haut dans le
+ * lot, de la plus sûre à la moins sûre (fonction SQL match_company_refs). L'import choisit la première dont il
+ * connaît la fiche.
+ */
+export async function matchCompanyRefs(
+  { supabase, userId }: ReadContext,
+  candidates: CompanyCandidate[]
+): Promise<Result<CompanyRef[][]>> {
+  if (candidates.length === 0) return ok([])
+  const { data, error } = await supabase.rpc('match_company_refs', {
+    p_user_id: userId,
+    p_candidates: toSqlCandidates(candidates),
+  })
+  if (error) {
+    console.error('Match company refs error:', error)
+    return fail('failed', 'Impossible de vérifier quelles entreprises sont déjà suivies')
+  }
+  return ok(toRefs(data ?? [], candidates.length))
 }

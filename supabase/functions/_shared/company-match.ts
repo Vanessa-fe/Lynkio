@@ -56,3 +56,36 @@ export function toMatches(rows: MatchRow[], count: number): (CompanyMatch | null
 export function isCertainMatch(match: CompanyMatch | null): match is CompanyMatch {
   return match !== null && match.matchedBy !== 'name'
 }
+
+/**
+ * Référence d'un candidat dans un lot (import CSV) : une fiche du compte, ou un candidat plus haut dans le lot
+ * (fonction SQL match_company_refs, migration 00100). Les références d'un candidat arrivent par préférence.
+ */
+export type CompanyRef =
+  | { matchedBy: MatchedBy; companyId: string; companyName: string }
+  | { matchedBy: MatchedBy; earlierIndex: number }
+
+type RefRow = {
+  candidate_index: number
+  preference: number
+  matched_by: string
+  company_id: string | null
+  company_name: string | null
+  earlier_index: number | null
+}
+
+/** Références de chaque candidat, de la meilleure à la moins sûre ; liste vide quand rien ne correspond */
+export function toRefs(rows: RefRow[], count: number): CompanyRef[][] {
+  const refs: { preference: number; ref: CompanyRef }[][] = Array.from({ length: count }, () => [])
+  for (const row of rows) {
+    if (row.candidate_index < 0 || row.candidate_index >= count || !MATCHED_BY.includes(row.matched_by)) continue
+    const matchedBy = row.matched_by as MatchedBy
+    let ref: CompanyRef | null = null
+    if (row.company_id) ref = { matchedBy, companyId: row.company_id, companyName: row.company_name ?? '' }
+    else if (row.earlier_index !== null && row.earlier_index >= 0 && row.earlier_index < row.candidate_index) {
+      ref = { matchedBy, earlierIndex: row.earlier_index }
+    }
+    if (ref) refs[row.candidate_index]!.push({ preference: row.preference, ref })
+  }
+  return refs.map((list) => list.sort((a, b) => a.preference - b.preference).map(({ ref }) => ref))
+}

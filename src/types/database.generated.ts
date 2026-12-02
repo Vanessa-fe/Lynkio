@@ -2273,6 +2273,17 @@ export type Database = {
           user_id: string
         }[]
       }
+      company_match_candidates: {
+        Args: { p_candidates: Json }
+        Returns: {
+          country: string
+          domain: string
+          exclude_id: string
+          idx: number
+          name_key: string
+          reg: string
+        }[]
+      }
       company_name_key: { Args: { p_name: string }; Returns: string }
       compute_company_score: {
         Args: { p_company_id: string }
@@ -2345,6 +2356,17 @@ export type Database = {
           company_id: string
           company_name: string
           matched_by: string
+        }[]
+      }
+      match_company_refs: {
+        Args: { p_candidates: Json; p_user_id: string }
+        Returns: {
+          candidate_index: number
+          company_id: string
+          company_name: string
+          earlier_index: number
+          matched_by: string
+          preference: number
         }[]
       }
       opt_out_by_token: { Args: { p_token: string }; Returns: string }
