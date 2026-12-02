@@ -8,6 +8,7 @@
  */
 import type { MergeDeep } from 'type-fest'
 import type { Database as GeneratedDatabase } from './database.generated'
+import type { SiteObservations } from '../../supabase/functions/_shared/site-observations'
 import type {
   CompanyInteractionStatus,
   CompanyInteractionType,
@@ -78,6 +79,8 @@ export type Database = MergeDeep<
         companies: Columns<{
           website_audit_url: string | null
           website_audited_at: string | null
+          website_observations: SiteObservations | null
+          website_observed_at: string | null
           origin: CompanyOrigin
           kind: CompanyKind
           size_category: SizeCategory | null

@@ -22,6 +22,7 @@ import { getAuthUser } from '@/lib/supabase/auth'
 import { DEFAULT_COUNTRY, usesSiren } from '@/lib/countries'
 import { captureServerEvent } from '@/lib/posthog-server'
 import { prospectingStage, type MeaningStage } from '@/lib/stage-meaning'
+import { observeSite } from '../../../supabase/functions/_shared/site-observations'
 
 type CompanyUpdate = Database['public']['Tables']['companies']['Update']
 
@@ -524,9 +525,12 @@ export async function analyzeCompanyWebsite(
     }
     await reserveWebsiteAudit()
     const site = await analyzeSite(company.website)
+    // Constats sur la page d'accueil (signaux propres à certains métiers, voir site-observations.ts)
+    const observations = observeSite(site.url, site.html)
     const update: CompanyUpdate = {
       detected_stack: site.detected, stack_detected_at: site.checkedAt,
       website_audit_url: site.url, website_audited_at: site.checkedAt,
+      website_observations: observations, website_observed_at: observations.observedAt,
     }
     const completed: string[] = []
 

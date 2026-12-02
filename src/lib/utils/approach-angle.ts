@@ -70,9 +70,9 @@ const SIGNAL_ANGLES: { types: string[]; angle: string; because: string }[] = [
     because: 'effectif en croissance',
   },
   {
-    types: ['no_website', 'outdated_website', 'slow_website', 'inactive_blog'],
+    types: ['no_website', 'outdated_website', 'slow_website', 'inactive_blog', 'missing_meta_description', 'no_site_video', 'stock_photos', 'no_social_links'],
     angle: 'Leur présence en ligne peut être améliorée : citez un point précis que vous avez remarqué, sans critiquer.',
-    because: 'site absent, daté, lent ou blog inactif',
+    because: 'un point à améliorer remarqué sur leur site',
   },
   {
     types: ['recently_created'],

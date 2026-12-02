@@ -4,8 +4,7 @@ import { getAuthUser } from '@/lib/supabase/auth'
 import { signalAvailability, type SignalAvailability } from '@/lib/constants/signals'
 import { readOffer } from '@/lib/validations/offer'
 import {
-  TECH_ONLY_SIGNALS,
-  techSignalsAllowed,
+  signalAllowedFor,
   capabilityForSignal,
   opportunityEvent,
   readSignalRecommendation,
@@ -123,8 +122,8 @@ export async function getIcpSettings(): Promise<{
         ...detectability(type.key, type.availability),
       }
     })
-    // Signaux techniques : seulement pour les développeurs web
-    .filter((signal) => !TECH_ONLY_SIGNALS.includes(signal.key) || techSignalsAllowed(professionKey))
+    // Signaux propres à certains métiers : seulement pour ces métiers
+    .filter((signal) => signalAllowedFor(signal.key, professionKey))
     // Les signaux mis en avant d'abord, les plus importants en haut
     .sort((a, b) => Number(b.isSuggested) - Number(a.isSuggested) || b.defaultWeight - a.defaultWeight)
 
