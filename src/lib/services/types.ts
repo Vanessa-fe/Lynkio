@@ -1,0 +1,48 @@
+// Contrat commun des services métier (src/lib/services/).
+//
+// Un service contient une règle métier et rien d'autre : il reçoit un client Supabase déjà lié à
+// l'utilisatrice (la RLS s'applique) au lieu d'aller le chercher dans les cookies. Il peut donc être
+// appelé par trois portes d'entrée : les écrans (server actions), Sophie (après confirmation) et le
+// serveur MCP. Ce qui est propre à une porte reste chez elle : rafraîchir les pages (revalidatePath),
+// les statistiques (PostHog) et l'affichage d'une erreur sous un champ de formulaire restent dans les
+// server actions (voir src/lib/actions/result.ts).
+//
+// Sans import à l'exécution (types seulement) : testé par `npm run check`.
+
+import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Database } from '@/types/database'
+
+/** Porte d'entrée qui écrit : l'application (écrans, actions de Sophie confirmées) ou un assistant via MCP */
+export type Channel = 'app' | 'mcp'
+
+export type ServiceContext = {
+  supabase: SupabaseClient<Database>
+  userId: string
+  // Traçabilité : une fiche, un échange ou une relance créés par un assistant sont marqués « mcp » (étape 5)
+  via: Channel
+}
+
+/** Ce dont a besoin une lecture : le client et l'utilisatrice, pas la porte d'entrée */
+export type ReadContext = Pick<ServiceContext, 'supabase' | 'userId'>
+
+export type ServiceErrorCode =
+  | 'invalid' // données refusées (validation)
+  | 'invalid_phone' // numéro de téléphone illisible pour le pays de la fiche
+  | 'not_found' // introuvable, ou appartient à un autre compte (la RLS ne le montre pas)
+  | 'duplicate' // déjà dans Filonea
+  | 'opted_out' // la personne ne souhaite plus être contactée
+  | 'failed' // erreur inattendue de la base
+
+export type ServiceError = { code: ServiceErrorCode; message: string }
+
+export type Result<T = void> = { ok: true; data: T } | { ok: false; error: ServiceError }
+
+export function ok(): Result<void>
+export function ok<T>(data: T): Result<T>
+export function ok<T>(data?: T): Result<T | undefined> {
+  return { ok: true, data }
+}
+
+export function fail(code: ServiceErrorCode, message: string): { ok: false; error: ServiceError } {
+  return { ok: false, error: { code, message } }
+}

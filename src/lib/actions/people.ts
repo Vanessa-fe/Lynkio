@@ -9,15 +9,9 @@ import { captureServerEvent } from '@/lib/posthog-server'
 import { normalizeLinkedinProfileUrl, personSchema, type PersonInput } from '@/lib/validations/company'
 import { findContactByLinkedin } from '@/lib/queries/people'
 import { addContactsToList } from '@/lib/actions/prospect-lists'
-import { INVALID_PHONE_MESSAGE, toE164 } from '@/lib/phone'
-
-type ActionResult<T = void> = {
-  success: boolean
-  error?: string
-  data?: T
-  // Champ en cause, pour afficher l'erreur sous ce champ du formulaire
-  field?: 'phone'
-}
+import { actionError, type ActionResult } from '@/lib/actions/result'
+import { defaultStageId } from '@/lib/services/pipeline'
+import { contactPhone } from '@/lib/services/contacts'
 
 type Supabase = Awaited<ReturnType<typeof createClient>>
 
@@ -27,16 +21,6 @@ function errorResult(error: unknown, fallback: string): ActionResult<never> {
   }
   console.error(fallback, error)
   return { success: false, error: fallback }
-}
-
-async function defaultStageId(supabase: Supabase, userId: string): Promise<string | null> {
-  const { data } = await supabase
-    .from('pipeline_stages')
-    .select('id')
-    .eq('user_id', userId)
-    .eq('is_default', true)
-    .maybeSingle()
-  return data?.id ?? null
 }
 
 /**
@@ -94,7 +78,7 @@ export async function createPerson(input: PersonInput): Promise<ActionResult<{ c
 
     const fullName = [validated.firstName, validated.lastName].filter(Boolean).join(' ')
     const pipeline = {
-      stage_id: validated.stageId ?? (await defaultStageId(supabase, user.id)),
+      stage_id: validated.stageId ?? (await defaultStageId({ supabase, userId: user.id })),
       next_action: validated.nextAction,
       estimated_amount: validated.estimatedAmount ?? null,
       source_id: sourceId,
@@ -124,14 +108,9 @@ export async function createPerson(input: PersonInput): Promise<ActionResult<{ c
 
     // Téléphone au format E.164, lu selon le pays de l'entreprise (une fiche créée ici est en France),
     // vérifié avant de créer quoi que ce soit
-    let phone: string | null = null
-    if (validated.phone) {
-      const { data: company } = companyId
-        ? await supabase.from('companies').select('country').eq('id', companyId).maybeSingle()
-        : { data: null }
-      phone = toE164(validated.phone, company?.country ?? 'FR')
-      if (!phone) return { success: false, error: INVALID_PHONE_MESSAGE, field: 'phone' }
-    }
+    const phoneResult = await contactPhone({ supabase, userId: user.id }, companyId, validated.phone)
+    if (!phoneResult.ok) return actionError(phoneResult.error)
+    const phone = phoneResult.data
 
     if (!companyId) {
       const isIndividual = validated.companyMode === 'none'
@@ -242,7 +221,7 @@ export async function attachIndividualToCompany(
             origin: 'manual',
             kind: 'organization',
             name,
-            stage_id: await defaultStageId(supabase, user.id),
+            stage_id: await defaultStageId({ supabase, userId: user.id }),
           })
           .select('id')
           .single()

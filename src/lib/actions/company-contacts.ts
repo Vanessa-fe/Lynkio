@@ -10,26 +10,8 @@ import {
   type CompanyContactInput,
 } from '@/lib/validations/company'
 import { getAuthUser } from '@/lib/supabase/auth'
-import { INVALID_PHONE_MESSAGE, toE164 } from '@/lib/phone'
-
-type ActionResult = {
-  success: boolean
-  error?: string
-  // Champ en cause, pour afficher l'erreur sous ce champ du formulaire
-  field?: 'phone'
-}
-
-type Supabase = Awaited<ReturnType<typeof createClient>>
-
-/**
- * Téléphone au format E.164, lu selon le pays de l'entreprise (« 0470 12 34 56 » est belge pour une
- * entreprise belge). undefined : numéro invalide, à signaler sous le champ.
- */
-async function normalizedPhone(supabase: Supabase, companyId: string, phone: string | null): Promise<string | null | undefined> {
-  if (!phone) return null
-  const { data: company } = await supabase.from('companies').select('country').eq('id', companyId).maybeSingle()
-  return toE164(phone, company?.country ?? 'FR') ?? undefined
-}
+import { actionError, type ActionResult } from '@/lib/actions/result'
+import { contactPhone } from '@/lib/services/contacts'
 
 function toRow(validated: ReturnType<typeof companyContactSchema.parse>, phone: string | null) {
   return {
@@ -67,13 +49,14 @@ export async function createCompanyContact(input: CompanyContactInput): Promise<
       return { success: false, error: 'Vous devez être connecté' }
     }
 
-    const phone = await normalizedPhone(supabase, validated.companyId, validated.phone)
-    if (phone === undefined) return { success: false, error: INVALID_PHONE_MESSAGE, field: 'phone' }
+    // Téléphone au format E.164, lu selon le pays de l'entreprise
+    const phone = await contactPhone({ supabase, userId: user.id }, validated.companyId, validated.phone)
+    if (!phone.ok) return actionError(phone.error)
 
     // data_source et collected_at (RGPD : d'où vient la donnée, et quand)
     // sont renseignés par les valeurs par défaut de la base
     const { error } = await supabase.from('company_contacts').insert({
-      ...toRow(validated, phone),
+      ...toRow(validated, phone.data),
       user_id: user.id,
       company_id: validated.companyId,
       data_source: validated.emailSource === 'hunter' ? 'hunter' : 'manual',
@@ -100,15 +83,18 @@ export async function updateCompanyContact(
   try {
     const validated = companyContactSchema.parse(input)
     const supabase = await createClient()
+    const user = await getAuthUser()
+    if (!user) return { success: false, error: 'Vous devez être connecté' }
 
-    const phone = await normalizedPhone(supabase, validated.companyId, validated.phone)
-    if (phone === undefined) return { success: false, error: INVALID_PHONE_MESSAGE, field: 'phone' }
+    const phone = await contactPhone({ supabase, userId: user.id }, validated.companyId, validated.phone)
+    if (!phone.ok) return actionError(phone.error)
 
     const { error } = await supabase
       .from('company_contacts')
-      .update(toRow(validated, phone))
+      .update(toRow(validated, phone.data))
       .eq('id', contactId)
       .eq('company_id', validated.companyId)
+      .eq('user_id', user.id)
 
     if (error) {
       if (error.code === UNIQUE_VIOLATION) {

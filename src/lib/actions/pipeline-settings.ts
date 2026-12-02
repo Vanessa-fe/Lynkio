@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 import { ZodError } from 'zod'
 import { createClient } from '@/lib/supabase/server'
 import { UNIQUE_VIOLATION } from '@/lib/db-errors'
+import { defaultStageId } from '@/lib/services/pipeline'
 import {
   AUTOMATIC_SOURCE_NAME,
   sourceSchema,
@@ -265,22 +266,17 @@ export async function setDefaultStage(stageId: string): Promise<ActionResult> {
     return { success: false, error: 'Seule une étape « En cours » peut accueillir les nouvelles entreprises' }
   }
 
-  const { data: previous } = await supabase
-    .from('pipeline_stages')
-    .select('id')
-    .eq('user_id', userId)
-    .eq('is_default', true)
-    .maybeSingle()
+  const previousId = await defaultStageId({ supabase, userId })
 
-  if (previous) {
-    const { error } = await supabase.from('pipeline_stages').update({ is_default: false }).eq('id', previous.id)
+  if (previousId) {
+    const { error } = await supabase.from('pipeline_stages').update({ is_default: false }).eq('id', previousId)
     if (error) return failure(error, 'Impossible de changer l\'étape par défaut')
   }
 
   const { error } = await supabase.from('pipeline_stages').update({ is_default: true }).eq('id', stageId)
   if (error) {
     // On remet l'ancienne pour ne pas laisser l'utilisateur sans étape par défaut
-    if (previous) await supabase.from('pipeline_stages').update({ is_default: true }).eq('id', previous.id)
+    if (previousId) await supabase.from('pipeline_stages').update({ is_default: true }).eq('id', previousId)
     return failure(error, 'Impossible de changer l\'étape par défaut')
   }
 

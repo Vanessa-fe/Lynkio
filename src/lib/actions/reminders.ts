@@ -10,12 +10,7 @@ import {
 } from '@/lib/validations/reminder'
 import { getAuthUser } from '@/lib/supabase/auth'
 import { captureServerEvent } from '@/lib/posthog-server'
-
-type ActionResult<T = unknown> = {
-  success: boolean
-  data?: T
-  error?: string
-}
+import type { ActionResult } from '@/lib/actions/result'
 
 type ReminderTargets = {
   company_id?: string | null
