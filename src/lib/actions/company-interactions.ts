@@ -10,11 +10,7 @@ import {
 import { getAuthUser } from '@/lib/supabase/auth'
 import { captureServerEvent } from '@/lib/posthog-server'
 import { exchangeErrorMessage, isOptedOut, OPTED_OUT_MESSAGE } from '@/lib/db-errors'
-
-type ActionResult = {
-  success: boolean
-  error?: string
-}
+import type { ActionResult } from '@/lib/actions/result'
 
 /**
  * Enregistre un échange. La date du dernier échange de l'entreprise est mise à jour

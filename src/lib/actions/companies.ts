@@ -24,14 +24,10 @@ import { DEFAULT_COUNTRY, usesSiren } from '@/lib/countries'
 import { captureServerEvent } from '@/lib/posthog-server'
 import { prospectingStage, type MeaningStage } from '@/lib/stage-meaning'
 import { observeSite } from '../../../supabase/functions/_shared/site-observations'
+import { defaultStageId } from '@/lib/services/pipeline'
+import type { ActionResult } from '@/lib/actions/result'
 
 type CompanyUpdate = Database['public']['Tables']['companies']['Update']
-
-type ActionResult<T = void> = {
-  success: boolean
-  error?: string
-  data?: T
-}
 
 function validationMessage(error: unknown): string | null {
   if (error instanceof ZodError) {
@@ -106,16 +102,7 @@ export async function createCompany(
     }
 
     // Sans étape choisie, l'entreprise arrive dans l'étape par défaut (« À qualifier »)
-    let stageId = validated.stageId ?? null
-    if (!stageId) {
-      const { data: defaultStage } = await supabase
-        .from('pipeline_stages')
-        .select('id')
-        .eq('user_id', user.id)
-        .eq('is_default', true)
-        .maybeSingle()
-      stageId = defaultStage?.id ?? null
-    }
+    const stageId = validated.stageId ?? (await defaultStageId({ supabase, userId: user.id }))
 
     const hasStack = !!validated.detectedStack?.length
 

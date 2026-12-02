@@ -60,10 +60,21 @@ Constat du test : le formulaire complet ne propose déjà pas les personnes oppo
 
 ## Étape 2 — Fondations de la couche de services
 
-- [ ] `src/lib/services/types.ts` : `ServiceContext = { supabase, userId, via: 'app' | 'mcp' }`, `Result<T>`, codes d'erreur
-- [ ] `src/lib/actions/result.ts` : `ActionResult` unique + traduction `Result` → `ActionResult` (dont `field`)
-- [ ] Fonctions communes : étape par défaut, normalisation du téléphone
+- [x] `src/lib/services/types.ts` : `ServiceContext = { supabase, userId, via: 'app' | 'mcp' }`, `ReadContext`,
+      `Result<T>`, codes d'erreur, `ok()` / `fail()`. Vérifié : le client des écrans (cookies) et un client créé
+      avec un jeton (futur MCP) sont tous deux acceptés
+- [x] `src/lib/actions/result.ts` : `ActionResult` unique + `toActionResult` / `actionError` (dont `field`)
+- [x] Fonctions communes : `defaultStageId` (`services/pipeline.ts`, 4 copies remplacées) et `contactPhone`
+      (`services/contacts.ts`, 2 copies remplacées)
+- [x] `updateCompanyContact` vérifie maintenant l'utilisatrice (il comptait seulement sur la RLS)
+- [x] Tests : `src/lib/__checks__/service-result.check.ts` (5 cas) ; vrai test sur le Compte Test (téléphone
+      invalide affiché sous le champ, personne et entreprise dans l'étape par défaut, numéro belge en modification)
 - Signatures des server actions inchangées : aucun composant touché
+- [ ] À décider : `ActionResult` est encore redéfini dans 21 autres fichiers d'actions hors CRM (account, api-keys,
+      auth, company-import, company-lookup, data-retention, feedback, icp, linkedin-sequences, message-style, offer,
+      pipeline-settings, prospect-lists, prospection, signal-recommendation, signals, strategies, support,
+      user-profile, whatsapp, et `DecisionResult` dans sophie.ts). Changement de types seulement, sans effet à
+      l'exécution
 
 ## Étape 3 — Une seule règle de doublons
 
@@ -132,5 +143,5 @@ Renvoie la fiche et la méthode : `registration`, `domain` ou `name`.
 - Règle de doublons en 4 versions (corrigé à l'étape 3) ; recherche de Sophie par SIREN sans le pays (étape 3)
 - Message d'opposition formulé de deux façons (étape 1)
 - Politiques RLS de `reminders` (rôle `public`, `auth.uid()` non encapsulé)
-- Plusieurs actions s'appuient sur la RLS sans vérifier l'utilisatrice (`updateCompanyContact`, `deleteCompanyInteraction`…)
+- Plusieurs actions s'appuient sur la RLS sans vérifier l'utilisatrice (`deleteCompanyInteraction`, `setCompanyContactOptOut`…) ; `updateCompanyContact` corrigé à l'étape 2
 - `service_role` dans `.env.local` alors que l'app ne la lit pas
