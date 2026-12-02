@@ -24,6 +24,22 @@ Exemple : « ajoute cette mission dans Filonea et programme une relance jeudi »
 | 9 | Route MCP exclue de `proxy.ts` |
 | 10 | MCP ouvert à toutes les offres (compte actif) |
 
+### Règles des migrations (décidées le 2/12, après l'étape 3.1)
+
+| Règle | Détail |
+|---|---|
+| Feu vert explicite | Aucune migration n'est appliquée sur la base de production sans l'accord explicite de Vanessa, demandé pour chaque migration |
+| Migration **additive** | Nouvelle table, colonne, fonction ou index, sans effet sur l'existant : peut être appliquée **avant** la mise en ligne du code |
+| Migration qui **change un comportement** | Trigger, contrainte, règle RLS, modification ou suppression de colonne : appliquée **au moment de la mise en ligne** du code qui va avec ; Claude dit quand le faire |
+| Dans chaque PR | Une ligne « Migration : additive », « Migration : change un comportement » ou « Migration : aucune », et l'ordre à suivre (appliquer puis mettre en ligne, ou l'inverse) |
+
+Avant ces règles (pour mémoire) :
+- `00098` (trigger d'opposition RGPD) changeait un comportement : appliquée le 2/12 avant la mise en ligne du code.
+  Sans gravité ici : en attendant, un refus affichait le message générique au lieu du message clair.
+- `00099` (doublons) : trois fonctions additives, plus la colonne générée `website_domain` recalculée par la
+  nouvelle fonction. Selon ces règles, c'est une modification de colonne (même si les valeurs étaient identiques,
+  vérifié) : appliquée le 2/12.
+
 ### Vérifications faites le 2/12 (documentation)
 
 - **SDK** : `@modelcontextprotocol/server` 2.4.0 (v2 stable depuis juillet 2026, spec 2026-07-28 + anciennes versions).
