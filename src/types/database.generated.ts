@@ -46,6 +46,7 @@ export type Database = {
           id: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           action: string
           created_at?: string
@@ -56,186 +57,6 @@ export type Database = {
           action?: string
           created_at?: string
           id?: never
-          user_id?: string
-        }
-        Relationships: []
-      }
-      sophie_drafts: {
-        Row: {
-          body: string
-          channel: string
-          created_at: string
-          id: number
-          user_id: string
-        }
-        Insert: {
-          body: string
-          channel: string
-          created_at?: string
-          id?: never
-          user_id: string
-        }
-        Update: {
-          body?: string
-          channel?: string
-          created_at?: string
-          id?: never
-          user_id?: string
-        }
-        Relationships: []
-      }
-      sophie_actions: {
-        Row: {
-          args: Json
-          company_id: string | null
-          conversation_id: string | null
-          created_at: string
-          decided_at: string | null
-          error: string | null
-          executed_at: string | null
-          id: string
-          kind: string
-          result: Json | null
-          status: string
-          summary: string
-          user_id: string
-        }
-        Insert: {
-          args?: Json
-          company_id?: string | null
-          conversation_id?: string | null
-          created_at?: string
-          decided_at?: string | null
-          error?: string | null
-          executed_at?: string | null
-          id?: string
-          kind: string
-          result?: Json | null
-          status?: string
-          summary: string
-          user_id: string
-        }
-        Update: {
-          args?: Json
-          company_id?: string | null
-          conversation_id?: string | null
-          created_at?: string
-          decided_at?: string | null
-          error?: string | null
-          executed_at?: string | null
-          id?: string
-          kind?: string
-          result?: Json | null
-          status?: string
-          summary?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
-      sophie_suggestion_states: {
-        Row: {
-          created_at: string
-          key: string
-          status: string
-          until: string | null
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          key: string
-          status?: string
-          until?: string | null
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          key?: string
-          status?: string
-          until?: string | null
-          user_id?: string
-        }
-        Relationships: []
-      }
-      sophie_conversations: {
-        Row: {
-          created_at: string
-          id: string
-          title: string
-          title_set_by: string
-          updated_at: string
-          user_id: string
-        }
-        Insert: {
-          created_at?: string
-          id?: string
-          title?: string
-          title_set_by?: string
-          updated_at?: string
-          user_id: string
-        }
-        Update: {
-          created_at?: string
-          id?: string
-          title?: string
-          title_set_by?: string
-          updated_at?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
-      sophie_messages: {
-        Row: {
-          cards: Json
-          tools: string[]
-          content: string
-          context: Json
-          conversation_id: string
-          created_at: string
-          error: string | null
-          id: string
-          input_tokens: number | null
-          latency_ms: number | null
-          model: string | null
-          output_tokens: number | null
-          provider: string | null
-          role: string
-          status: string
-          user_id: string
-        }
-        Insert: {
-          cards?: Json
-          tools?: string[]
-          content?: string
-          context?: Json
-          conversation_id: string
-          created_at?: string
-          error?: string | null
-          id?: string
-          input_tokens?: number | null
-          latency_ms?: number | null
-          model?: string | null
-          output_tokens?: number | null
-          provider?: string | null
-          role: string
-          status?: string
-          user_id: string
-        }
-        Update: {
-          cards?: Json
-          tools?: string[]
-          content?: string
-          context?: Json
-          conversation_id?: string
-          created_at?: string
-          error?: string | null
-          id?: string
-          input_tokens?: number | null
-          latency_ms?: number | null
-          model?: string | null
-          output_tokens?: number | null
-          provider?: string | null
-          role?: string
-          status?: string
           user_id?: string
         }
         Relationships: []
@@ -254,6 +75,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           billing_interval?: string | null
           cancel_at_period_end?: boolean
@@ -289,7 +111,10 @@ export type Database = {
           country: string
           created_at: string
           detected_stack: string[]
+          discovered_by: string | null
+          engaged_at: string | null
           estimated_amount: number | null
+          events_checked_at: string | null
           finances_year: number | null
           founded_on: string | null
           headcount_code: string | null
@@ -304,6 +129,7 @@ export type Database = {
           next_action: string | null
           notes: string | null
           origin: string
+          pipeline_run_id: string | null
           postal_code: string | null
           registration_id: string | null
           revenue: number | null
@@ -316,22 +142,27 @@ export type Database = {
           source_id: string | null
           stack_detected_at: string | null
           stage_id: string | null
-          engaged_at: string | null
-          discovered_by: string | null
-          pipeline_run_id: string | null
           strategy_id: string | null
           updated_at: string
           user_id: string
           website: string | null
+          website_audit_url: string | null
+          website_audited_at: string | null
           website_domain: string | null
+          website_observations: Json | null
+          website_observed_at: string | null
         }
+        ComputedFields: never
         Insert: {
           city?: string | null
           collected_at?: string
           country?: string
           created_at?: string
           detected_stack?: string[]
+          discovered_by?: string | null
+          engaged_at?: string | null
           estimated_amount?: number | null
+          events_checked_at?: string | null
           finances_year?: number | null
           founded_on?: string | null
           headcount_code?: string | null
@@ -346,6 +177,7 @@ export type Database = {
           next_action?: string | null
           notes?: string | null
           origin?: string
+          pipeline_run_id?: string | null
           postal_code?: string | null
           registration_id?: string | null
           revenue?: number | null
@@ -358,14 +190,15 @@ export type Database = {
           source_id?: string | null
           stack_detected_at?: string | null
           stage_id?: string | null
-          engaged_at?: string | null
-          discovered_by?: string | null
-          pipeline_run_id?: string | null
           strategy_id?: string | null
           updated_at?: string
           user_id: string
           website?: string | null
-          website_domain?: string | null
+          website_audit_url?: string | null
+          website_audited_at?: string | null
+          website_domain?: never
+          website_observations?: Json | null
+          website_observed_at?: string | null
         }
         Update: {
           city?: string | null
@@ -373,7 +206,10 @@ export type Database = {
           country?: string
           created_at?: string
           detected_stack?: string[]
+          discovered_by?: string | null
+          engaged_at?: string | null
           estimated_amount?: number | null
+          events_checked_at?: string | null
           finances_year?: number | null
           founded_on?: string | null
           headcount_code?: string | null
@@ -388,6 +224,7 @@ export type Database = {
           next_action?: string | null
           notes?: string | null
           origin?: string
+          pipeline_run_id?: string | null
           postal_code?: string | null
           registration_id?: string | null
           revenue?: number | null
@@ -400,14 +237,15 @@ export type Database = {
           source_id?: string | null
           stack_detected_at?: string | null
           stage_id?: string | null
-          engaged_at?: string | null
-          discovered_by?: string | null
-          pipeline_run_id?: string | null
           strategy_id?: string | null
           updated_at?: string
           user_id?: string
           website?: string | null
-          website_domain?: string | null
+          website_audit_url?: string | null
+          website_audited_at?: string | null
+          website_domain?: never
+          website_observations?: Json | null
+          website_observed_at?: string | null
         }
         Relationships: [
           {
@@ -416,6 +254,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "icp_profiles"
             referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "companies_pipeline_run_id_fkey"
+            columns: ["pipeline_run_id"]
+            isOneToOne: false
+            referencedRelation: "pipeline_runs"
+            referencedColumns: ["id"]
           },
           {
             foreignKeyName: "companies_source_id_user_id_fkey"
@@ -440,45 +285,6 @@ export type Database = {
           },
         ]
       }
-      company_deep_analyses: {
-        Row: {
-          company_id: string
-          error: string | null
-          finished_at: string | null
-          id: string
-          provider: string | null
-          result: Json | null
-          signals_added: number
-          started_at: string
-          status: string
-          user_id: string
-        }
-        Insert: {
-          company_id: string
-          error?: string | null
-          finished_at?: string | null
-          id?: string
-          provider?: string | null
-          result?: Json | null
-          signals_added?: number
-          started_at?: string
-          status?: string
-          user_id: string
-        }
-        Update: {
-          company_id?: string
-          error?: string | null
-          finished_at?: string | null
-          id?: string
-          provider?: string | null
-          result?: Json | null
-          signals_added?: number
-          started_at?: string
-          status?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
       company_contacts: {
         Row: {
           collected_at: string
@@ -500,6 +306,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           collected_at?: string
           company_id: string
@@ -550,6 +357,54 @@ export type Database = {
           },
         ]
       }
+      company_deep_analyses: {
+        Row: {
+          company_id: string
+          error: string | null
+          finished_at: string | null
+          id: string
+          provider: string | null
+          result: Json | null
+          signals_added: number
+          started_at: string
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id: string
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          provider?: string | null
+          result?: Json | null
+          signals_added?: number
+          started_at?: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          company_id?: string
+          error?: string | null
+          finished_at?: string | null
+          id?: string
+          provider?: string | null
+          result?: Json | null
+          signals_added?: number
+          started_at?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "company_deep_analyses_company_id_user_id_fkey"
+            columns: ["company_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
       company_interactions: {
         Row: {
           company_id: string
@@ -565,6 +420,7 @@ export type Database = {
           type: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           company_id: string
           contact_id?: string | null
@@ -627,10 +483,11 @@ export type Database = {
           id: string
           is_eliminated: boolean
           model: string | null
-          reasons: Json
+          reasons: NonNullable<Json>
           score: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           company_id: string
           created_at?: string
@@ -640,7 +497,7 @@ export type Database = {
           id?: string
           is_eliminated?: boolean
           model?: string | null
-          reasons?: Json
+          reasons?: NonNullable<Json>
           score: number
           user_id: string
         }
@@ -653,7 +510,7 @@ export type Database = {
           id?: string
           is_eliminated?: boolean
           model?: string | null
-          reasons?: Json
+          reasons?: NonNullable<Json>
           score?: number
           user_id?: string
         }
@@ -680,45 +537,46 @@ export type Database = {
           created_at: string
           dedupe_key: string | null
           detected_at: string
-          evidence: Json
+          event_at: string | null
+          evidence: NonNullable<Json>
           expires_at: string | null
           id: string
+          invalidated_at: string | null
           signal_type: string
+          source: string
           source_url: string | null
           user_id: string
-          event_at: string | null
-          source: string
-          invalidated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           company_id: string
           created_at?: string
           dedupe_key?: string | null
           detected_at?: string
-          evidence?: Json
+          event_at?: string | null
+          evidence?: NonNullable<Json>
           expires_at?: string | null
           id?: string
+          invalidated_at?: string | null
           signal_type: string
+          source?: string
           source_url?: string | null
           user_id: string
-          event_at?: string | null
-          source?: string
-          invalidated_at?: string | null
         }
         Update: {
           company_id?: string
           created_at?: string
           dedupe_key?: string | null
           detected_at?: string
-          evidence?: Json
+          event_at?: string | null
+          evidence?: NonNullable<Json>
           expires_at?: string | null
           id?: string
+          invalidated_at?: string | null
           signal_type?: string
+          source?: string
           source_url?: string | null
           user_id?: string
-          event_at?: string | null
-          source?: string
-          invalidated_at?: string | null
         }
         Relationships: [
           {
@@ -746,11 +604,13 @@ export type Database = {
           from_stage_kind: string | null
           from_stage_name: string | null
           id: string
+          interaction_id: string | null
           to_stage_id: string | null
           to_stage_kind: string | null
           to_stage_name: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           changed_at?: string
           changed_by: string
@@ -759,6 +619,7 @@ export type Database = {
           from_stage_kind?: string | null
           from_stage_name?: string | null
           id?: string
+          interaction_id?: string | null
           to_stage_id?: string | null
           to_stage_kind?: string | null
           to_stage_name?: string | null
@@ -772,6 +633,7 @@ export type Database = {
           from_stage_kind?: string | null
           from_stage_name?: string | null
           id?: string
+          interaction_id?: string | null
           to_stage_id?: string | null
           to_stage_kind?: string | null
           to_stage_name?: string | null
@@ -796,6 +658,7 @@ export type Database = {
           provider: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           disabled_reason?: string | null
           enabled?: boolean
@@ -814,6 +677,62 @@ export type Database = {
         }
         Relationships: []
       }
+      data_access_log: {
+        Row: {
+          action: string
+          created_at: string
+          details: NonNullable<Json>
+          id: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          action: string
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: never
+          user_id: string
+        }
+        Update: {
+          action?: string
+          created_at?: string
+          details?: NonNullable<Json>
+          id?: never
+          user_id?: string
+        }
+        Relationships: []
+      }
+      data_retention_settings: {
+        Row: {
+          auto_purge_enabled: boolean
+          inactive_prospect_months: number
+          last_purge_at: string | null
+          linkedin_posts_days: number
+          sophie_chat_months: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          auto_purge_enabled?: boolean
+          inactive_prospect_months?: number
+          last_purge_at?: string | null
+          linkedin_posts_days?: number
+          sophie_chat_months?: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          auto_purge_enabled?: boolean
+          inactive_prospect_months?: number
+          last_purge_at?: string | null
+          linkedin_posts_days?: number
+          sophie_chat_months?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       feedback: {
         Row: {
           created_at: string
@@ -823,6 +742,7 @@ export type Database = {
           page: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -844,39 +764,40 @@ export type Database = {
       icp_profiles: {
         Row: {
           created_at: string
-          criteria: Json
+          criteria: NonNullable<Json>
           id: string
           is_active: boolean
           name: string
           profession_key: string | null
-          signal_weights: Json
           signal_recommendations: Json | null
+          signal_weights: NonNullable<Json>
           updated_at: string
           user_id: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
-          criteria?: Json
+          criteria?: NonNullable<Json>
           id?: string
           is_active?: boolean
           name: string
           profession_key?: string | null
-          signal_weights?: Json
           signal_recommendations?: Json | null
+          signal_weights?: NonNullable<Json>
           updated_at?: string
           user_id: string
           version?: number
         }
         Update: {
           created_at?: string
-          criteria?: Json
+          criteria?: NonNullable<Json>
           id?: string
           is_active?: boolean
           name?: string
           profession_key?: string | null
-          signal_weights?: Json
           signal_recommendations?: Json | null
+          signal_weights?: NonNullable<Json>
           updated_at?: string
           user_id?: string
           version?: number
@@ -900,6 +821,7 @@ export type Database = {
           order: number
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           icon?: string | null
@@ -939,6 +861,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           daily_invitations_limit?: number
           daily_messages_limit?: number
@@ -1003,6 +926,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           author_headline?: string | null
           author_linkedin_url?: string | null
@@ -1094,6 +1018,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           automation_error?: string | null
           automation_error_at?: string | null
@@ -1166,12 +1091,77 @@ export type Database = {
           },
         ]
       }
+      message_style_examples: {
+        Row: {
+          channel: string
+          content: string
+          created_at: string
+          id: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          channel: string
+          content: string
+          created_at?: string
+          id?: string
+          user_id: string
+        }
+        Update: {
+          channel?: string
+          content?: string
+          created_at?: string
+          id?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      opt_out_links: {
+        Row: {
+          contact_id: string
+          created_at: string
+          token_hash: string
+          used_at: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          contact_id: string
+          created_at?: string
+          token_hash: string
+          used_at?: string | null
+          user_id: string
+        }
+        Update: {
+          contact_id?: string
+          created_at?: string
+          token_hash?: string
+          used_at?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "opt_out_links_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "company_contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "opt_out_links_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contact_outreach"
+            referencedColumns: ["contact_id"]
+          },
+        ]
+      }
       pipeline_runs: {
         Row: {
           companies_created: number
           companies_seen: number
           companies_skipped: number
-          details: Json
+          details: NonNullable<Json>
           error: string | null
           finished_at: string | null
           id: string
@@ -1180,11 +1170,12 @@ export type Database = {
           triggered_by: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           companies_created?: number
           companies_seen?: number
           companies_skipped?: number
-          details?: Json
+          details?: NonNullable<Json>
           error?: string | null
           finished_at?: string | null
           id?: string
@@ -1197,7 +1188,7 @@ export type Database = {
           companies_created?: number
           companies_seen?: number
           companies_skipped?: number
-          details?: Json
+          details?: NonNullable<Json>
           error?: string | null
           finished_at?: string | null
           id?: string
@@ -1220,6 +1211,7 @@ export type Database = {
           role: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           color: string
           created_at?: string
@@ -1244,30 +1236,6 @@ export type Database = {
         }
         Relationships: []
       }
-      message_style_examples: {
-        Row: {
-          channel: string
-          content: string
-          created_at: string
-          id: string
-          user_id: string
-        }
-        Insert: {
-          channel: string
-          content: string
-          created_at?: string
-          id?: string
-          user_id: string
-        }
-        Update: {
-          channel?: string
-          content?: string
-          created_at?: string
-          id?: string
-          user_id?: string
-        }
-        Relationships: []
-      }
       portfolio_references: {
         Row: {
           client_name: string | null
@@ -1284,6 +1252,7 @@ export type Database = {
           user_id: string
           year: number | null
         }
+        ComputedFields: never
         Insert: {
           client_name?: string | null
           created_at?: string
@@ -1322,6 +1291,7 @@ export type Database = {
           profession_key: string
           signal_type: string
         }
+        ComputedFields: never
         Insert: {
           default_weight?: number
           profession_key: string
@@ -1352,7 +1322,7 @@ export type Database = {
       professions: {
         Row: {
           created_at: string
-          default_icp: Json
+          default_icp: NonNullable<Json>
           description: string | null
           is_active: boolean
           key: string
@@ -1361,9 +1331,10 @@ export type Database = {
           suggested_keywords: string[]
           target_roles: string[]
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
-          default_icp?: Json
+          default_icp?: NonNullable<Json>
           description?: string | null
           is_active?: boolean
           key: string
@@ -1374,7 +1345,7 @@ export type Database = {
         }
         Update: {
           created_at?: string
-          default_icp?: Json
+          default_icp?: NonNullable<Json>
           description?: string | null
           is_active?: boolean
           key?: string
@@ -1392,6 +1363,7 @@ export type Database = {
           list_id: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           added_at?: string
           contact_id: string
@@ -1436,6 +1408,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1456,8 +1429,8 @@ export type Database = {
         Row: {
           approach: string
           created_at: string
-          cursor: Json
-          filters: Json
+          cursor: NonNullable<Json>
+          filters: NonNullable<Json>
           id: string
           is_active: boolean
           last_run_at: string | null
@@ -1466,11 +1439,12 @@ export type Database = {
           user_id: string
           version: number
         }
+        ComputedFields: never
         Insert: {
           approach: string
           created_at?: string
-          cursor?: Json
-          filters?: Json
+          cursor?: NonNullable<Json>
+          filters?: NonNullable<Json>
           id?: string
           is_active?: boolean
           last_run_at?: string | null
@@ -1482,8 +1456,8 @@ export type Database = {
         Update: {
           approach?: string
           created_at?: string
-          cursor?: Json
-          filters?: Json
+          cursor?: NonNullable<Json>
+          filters?: NonNullable<Json>
           id?: string
           is_active?: boolean
           last_run_at?: string | null
@@ -1498,6 +1472,7 @@ export type Database = {
         Row: {
           accepted_intermediaries: string[]
           bodacc_cursor: string | null
+          bodacc_takeovers_cursor: string | null
           created_at: string
           days_of_week: number[]
           departments: string[]
@@ -1512,9 +1487,11 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           accepted_intermediaries?: string[]
           bodacc_cursor?: string | null
+          bodacc_takeovers_cursor?: string | null
           created_at?: string
           days_of_week?: number[]
           departments?: string[]
@@ -1532,6 +1509,7 @@ export type Database = {
         Update: {
           accepted_intermediaries?: string[]
           bodacc_cursor?: string | null
+          bodacc_takeovers_cursor?: string | null
           created_at?: string
           days_of_week?: number[]
           departments?: string[]
@@ -1554,6 +1532,7 @@ export type Database = {
           hits: number
           window_start: string
         }
+        ComputedFields: never
         Insert: {
           bucket: string
           hits?: number
@@ -1577,6 +1556,7 @@ export type Database = {
           title: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           company_id?: string | null
           completed_at?: string | null
@@ -1609,43 +1589,393 @@ export type Database = {
       }
       signal_types: {
         Row: {
+          availability: string
+          category: string
           created_at: string
           default_ttl_days: number | null
           description: string | null
           is_active: boolean
           key: string
           label: string
-          category: string
           nature: string
           reliability: string
           retention_days: number
-          availability: string
         }
+        ComputedFields: never
         Insert: {
+          availability?: string
+          category?: string
           created_at?: string
           default_ttl_days?: number | null
           description?: string | null
           is_active?: boolean
           key: string
           label: string
-          category?: string
           nature?: string
           reliability?: string
           retention_days?: number
-          availability?: string
         }
         Update: {
+          availability?: string
+          category?: string
           created_at?: string
           default_ttl_days?: number | null
           description?: string | null
           is_active?: boolean
           key?: string
           label?: string
-          category?: string
           nature?: string
           reliability?: string
           retention_days?: number
-          availability?: string
+        }
+        Relationships: []
+      }
+      sophie_actions: {
+        Row: {
+          args: NonNullable<Json>
+          company_id: string | null
+          conversation_id: string | null
+          created_at: string
+          decided_at: string | null
+          error: string | null
+          executed_at: string | null
+          id: string
+          kind: string
+          result: Json | null
+          status: string
+          summary: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          args?: NonNullable<Json>
+          company_id?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          decided_at?: string | null
+          error?: string | null
+          executed_at?: string | null
+          id?: string
+          kind: string
+          result?: Json | null
+          status?: string
+          summary: string
+          user_id: string
+        }
+        Update: {
+          args?: NonNullable<Json>
+          company_id?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          decided_at?: string | null
+          error?: string | null
+          executed_at?: string | null
+          id?: string
+          kind?: string
+          result?: Json | null
+          status?: string
+          summary?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sophie_actions_company_id_user_id_fkey"
+            columns: ["company_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "sophie_actions_conversation_id_user_id_fkey"
+            columns: ["conversation_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "sophie_conversations"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
+      sophie_conversations: {
+        Row: {
+          created_at: string
+          id: string
+          summary: string | null
+          summary_until: string | null
+          title: string
+          title_set_by: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          summary?: string | null
+          summary_until?: string | null
+          title?: string
+          title_set_by?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          summary?: string | null
+          summary_until?: string | null
+          title?: string
+          title_set_by?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      sophie_drafts: {
+        Row: {
+          body: string
+          channel: string
+          created_at: string
+          id: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          body: string
+          channel: string
+          created_at?: string
+          id?: never
+          user_id: string
+        }
+        Update: {
+          body?: string
+          channel?: string
+          created_at?: string
+          id?: never
+          user_id?: string
+        }
+        Relationships: []
+      }
+      sophie_messages: {
+        Row: {
+          cards: NonNullable<Json>
+          content: string
+          context: NonNullable<Json>
+          conversation_id: string
+          created_at: string
+          error: string | null
+          id: string
+          input_tokens: number | null
+          latency_ms: number | null
+          model: string | null
+          output_tokens: number | null
+          provider: string | null
+          role: string
+          status: string
+          tools: string[]
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          cards?: NonNullable<Json>
+          content?: string
+          context?: NonNullable<Json>
+          conversation_id: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          input_tokens?: number | null
+          latency_ms?: number | null
+          model?: string | null
+          output_tokens?: number | null
+          provider?: string | null
+          role: string
+          status?: string
+          tools?: string[]
+          user_id: string
+        }
+        Update: {
+          cards?: NonNullable<Json>
+          content?: string
+          context?: NonNullable<Json>
+          conversation_id?: string
+          created_at?: string
+          error?: string | null
+          id?: string
+          input_tokens?: number | null
+          latency_ms?: number | null
+          model?: string | null
+          output_tokens?: number | null
+          provider?: string | null
+          role?: string
+          status?: string
+          tools?: string[]
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sophie_messages_conversation_id_user_id_fkey"
+            columns: ["conversation_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "sophie_conversations"
+            referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
+      sophie_notifications: {
+        Row: {
+          company_id: string | null
+          counts: Json | null
+          created_at: string
+          delivery_key: string
+          detected_at: string | null
+          emailed_at: string | null
+          event_at: string | null
+          id: string
+          kind: string
+          period_end: string | null
+          period_start: string | null
+          read_at: string | null
+          signal_id: string | null
+          source: string
+          source_url: string | null
+          title: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          company_id?: string | null
+          counts?: Json | null
+          created_at?: string
+          delivery_key: string
+          detected_at?: string | null
+          emailed_at?: string | null
+          event_at?: string | null
+          id?: string
+          kind: string
+          period_end?: string | null
+          period_start?: string | null
+          read_at?: string | null
+          signal_id?: string | null
+          source: string
+          source_url?: string | null
+          title: string
+          user_id: string
+        }
+        Update: {
+          company_id?: string | null
+          counts?: Json | null
+          created_at?: string
+          delivery_key?: string
+          detected_at?: string | null
+          emailed_at?: string | null
+          event_at?: string | null
+          id?: string
+          kind?: string
+          period_end?: string | null
+          period_start?: string | null
+          read_at?: string | null
+          signal_id?: string | null
+          source?: string
+          source_url?: string | null
+          title?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sophie_notifications_company_id_user_id_fkey"
+            columns: ["company_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "sophie_notifications_signal_id_fkey"
+            columns: ["signal_id"]
+            isOneToOne: false
+            referencedRelation: "company_signals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sophie_preferences: {
+        Row: {
+          alerts_since: string | null
+          alerts_through: string | null
+          by_email: boolean
+          digest_from: string | null
+          frequency: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          alerts_since?: string | null
+          alerts_through?: string | null
+          by_email?: boolean
+          digest_from?: string | null
+          frequency: string
+          user_id: string
+        }
+        Update: {
+          alerts_since?: string | null
+          alerts_through?: string | null
+          by_email?: boolean
+          digest_from?: string | null
+          frequency?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      sophie_suggestion_states: {
+        Row: {
+          created_at: string
+          key: string
+          status: string
+          until: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          key: string
+          status?: string
+          until?: string | null
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          key?: string
+          status?: string
+          until?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      support_requests: {
+        Row: {
+          created_at: string
+          email: string
+          id: string
+          message: string
+          name: string
+          topic: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          email: string
+          id?: string
+          message: string
+          name: string
+          topic: string
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          email?: string
+          id?: string
+          message?: string
+          name?: string
+          topic?: string
+          user_id?: string | null
         }
         Relationships: []
       }
@@ -1667,6 +1997,7 @@ export type Database = {
           url: string | null
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           company_id?: string | null
           contract_type?: string | null
@@ -1728,6 +2059,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           key_hint: string
@@ -1750,13 +2082,10 @@ export type Database = {
       }
       user_profiles: {
         Row: {
-          sophie_auto_open: boolean
-          sophie_suggestions: boolean
-          sophie_daily_messages: number
-          companies_view: string
           ai_provider: string | null
           avatar_url: string | null
           business_name: string | null
+          companies_view: string
           created_at: string | null
           first_name: string | null
           id: string
@@ -1766,17 +2095,18 @@ export type Database = {
           onboarding_completed: boolean | null
           profession_key: string | null
           selected_theme: string | null
+          sophie_auto_open: boolean
+          sophie_daily_messages: number
+          sophie_suggestions: boolean
           updated_at: string | null
           whatsapp_daily_limit: number
         }
+        ComputedFields: never
         Insert: {
-          sophie_auto_open?: boolean
-          sophie_suggestions?: boolean
-          sophie_daily_messages?: number
-          companies_view?: string
           ai_provider?: string | null
           avatar_url?: string | null
           business_name?: string | null
+          companies_view?: string
           created_at?: string | null
           first_name?: string | null
           id: string
@@ -1786,17 +2116,17 @@ export type Database = {
           onboarding_completed?: boolean | null
           profession_key?: string | null
           selected_theme?: string | null
+          sophie_auto_open?: boolean
+          sophie_daily_messages?: number
+          sophie_suggestions?: boolean
           updated_at?: string | null
           whatsapp_daily_limit?: number
         }
         Update: {
-          sophie_auto_open?: boolean
-          sophie_suggestions?: boolean
-          sophie_daily_messages?: number
-          companies_view?: string
           ai_provider?: string | null
           avatar_url?: string | null
           business_name?: string | null
+          companies_view?: string
           created_at?: string | null
           first_name?: string | null
           id?: string
@@ -1806,6 +2136,9 @@ export type Database = {
           onboarding_completed?: boolean | null
           profession_key?: string | null
           selected_theme?: string | null
+          sophie_auto_open?: boolean
+          sophie_daily_messages?: number
+          sophie_suggestions?: boolean
           updated_at?: string | null
           whatsapp_daily_limit?: number
         }
@@ -1821,17 +2154,6 @@ export type Database = {
       }
     }
     Views: {
-      exchange_follow_ups: {
-        Row: {
-          company_id: string | null
-          contact_id: string | null
-          follow_up_number: number | null
-          interaction_id: string | null
-          occurred_at: string | null
-          user_id: string | null
-        }
-        Relationships: []
-      }
       contact_outreach: {
         Row: {
           company_id: string | null
@@ -1842,6 +2164,7 @@ export type Database = {
           status: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Relationships: [
           {
             foreignKeyName: "company_contacts_company_id_user_id_fkey"
@@ -1849,6 +2172,40 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "companies"
             referencedColumns: ["id", "user_id"]
+          },
+        ]
+      }
+      exchange_follow_ups: {
+        Row: {
+          company_id: string | null
+          contact_id: string | null
+          follow_up_number: number | null
+          interaction_id: string | null
+          occurred_at: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "company_interactions_company_id_user_id_fkey"
+            columns: ["company_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id", "user_id"]
+          },
+          {
+            foreignKeyName: "company_interactions_contact_id_company_id_fkey"
+            columns: ["contact_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "company_contacts"
+            referencedColumns: ["id", "company_id"]
+          },
+          {
+            foreignKeyName: "company_interactions_contact_id_company_id_fkey"
+            columns: ["contact_id", "company_id"]
+            isOneToOne: false
+            referencedRelation: "contact_outreach"
+            referencedColumns: ["contact_id", "company_id"]
           },
         ]
       }
@@ -1888,14 +2245,35 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      apply_data_retention: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
       attach_individual_to_company: {
         Args: { p_company_id: string; p_individual_id: string }
         Returns: undefined
       }
+      brevo_contact: { Args: { p_user_id: string }; Returns: Json }
       claim_due_prospection_runs: {
         Args: { p_limit?: number }
         Returns: string[]
       }
+      claim_sophie_emails: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          counts: Json
+          event_at: string
+          id: string
+          kind: string
+          period_end: string
+          period_start: string
+          source: string
+          source_url: string
+          title: string
+          user_id: string
+        }[]
+      }
+      company_name_key: { Args: { p_name: string }; Returns: string }
       compute_company_score: {
         Args: { p_company_id: string }
         Returns: {
@@ -1904,6 +2282,17 @@ export type Database = {
           is_eliminated: boolean
           reasons: Json
           score: number
+        }[]
+      }
+      compute_company_score_v2: {
+        Args: { p_company_id: string }
+        Returns: {
+          elimination_reason: string
+          factors: Json
+          icp_profile_id: string
+          is_eliminated: boolean
+          score: number
+          version: string
         }[]
       }
       compute_next_prospection_run: {
@@ -1917,22 +2306,17 @@ export type Database = {
       }
       default_stage_role: { Args: { p_name: string }; Returns: string }
       delete_my_api_key: { Args: { p_provider: string }; Returns: undefined }
+      deliver_sophie_notifications: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      department_region: { Args: { p_code: string }; Returns: string }
       hit_my_rate_limit: {
         Args: { p_action: string; p_max: number; p_window_seconds: number }
         Returns: boolean
       }
       hit_rate_limit: {
         Args: { p_bucket: string; p_max: number; p_window_seconds: number }
-        Returns: boolean
-      }
-      submit_support_request: {
-        Args: {
-          p_email: string
-          p_ip?: string
-          p_message: string
-          p_name: string
-          p_topic: string
-        }
         Returns: boolean
       }
       infer_company_segment: {
@@ -1945,10 +2329,48 @@ export type Database = {
         }
         Returns: string
       }
-      initialize_prospection_defaults: { Args: never; Returns: undefined }
-      linkedin_send_caps: { Args: never; Returns: Json }
-      brevo_contact: { Args: { p_user_id: string }; Returns: Json }
-      simplify_pipeline: { Args: { p_steps: string[] }; Returns: Json }
+      initialize_prospection_defaults: {
+        Args: Record<PropertyKey, never>
+        Returns: undefined
+      }
+      linkedin_send_caps: { Args: Record<PropertyKey, never>; Returns: Json }
+      log_my_data_access: {
+        Args: { p_action: string; p_details?: Json }
+        Returns: undefined
+      }
+      match_companies: {
+        Args: { p_candidates: Json; p_user_id: string }
+        Returns: {
+          candidate_index: number
+          company_id: string
+          company_name: string
+          matched_by: string
+        }[]
+      }
+      opt_out_by_token: { Args: { p_token: string }; Returns: string }
+      preview_my_retention: {
+        Args: { p_months: number }
+        Returns: {
+          companies: number
+          contacts: number
+        }[]
+      }
+      purge_my_inactive_prospects: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      purge_old_company_signals: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      purge_old_sophie_conversations: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      purge_user_inactive_prospects: {
+        Args: { p_trigger: string; p_user_id: string }
+        Returns: number
+      }
       read_user_api_key: {
         Args: { p_provider: string; p_user_id: string }
         Returns: {
@@ -1956,12 +2378,58 @@ export type Database = {
           model: string
         }[]
       }
-      rescore_companies_with_expired_signals: { Args: never; Returns: number }
+      release_sophie_emails: { Args: { p_ids: string[] }; Returns: undefined }
+      rescore_companies_with_expired_signals: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      retention_candidate_companies: {
+        Args: { p_months: number; p_user_id: string }
+        Returns: {
+          company_id: string
+        }[]
+      }
       save_my_api_key: {
         Args: { p_key: string; p_model?: string; p_provider: string }
         Returns: undefined
       }
       score_company: { Args: { p_company_id: string }; Returns: undefined }
+      set_sophie_preferences:
+        | {
+            Args: { p_digest: boolean; p_frequency: string }
+            Returns: undefined
+          }
+        | {
+            Args: { p_digest: boolean; p_email: boolean; p_frequency: string }
+            Returns: undefined
+          }
+      signal_event_from_evidence: {
+        Args: { p_evidence: Json }
+        Returns: string
+      }
+      signal_source_from_evidence: {
+        Args: { p_evidence: Json; p_type: string }
+        Returns: string
+      }
+      simplify_pipeline: { Args: { p_steps: string[] }; Returns: Json }
+      site_signal_allowed: {
+        Args: { p_profession: string; p_type: string }
+        Returns: boolean
+      }
+      stage_role_fits: {
+        Args: { p_kind: string; p_role: string }
+        Returns: boolean
+      }
+      submit_support_request: {
+        Args: {
+          p_email: string
+          p_ip?: string
+          p_message: string
+          p_name: string
+          p_topic: string
+        }
+        Returns: boolean
+      }
       suggest_search_keywords: {
         Args: { p_query: string }
         Returns: {
@@ -1972,6 +2440,8 @@ export type Database = {
         Args: { p_company_id: string }
         Returns: undefined
       }
+      user_profession: { Args: { p_user_id: string }; Returns: string }
+      website_domain_of: { Args: { p_website: string }; Returns: string }
     }
     Enums: {
       [_ in never]: never
@@ -1998,6 +2468,7 @@ export type Database = {
           next_run_at: string | null
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           bucket_id: string
           claim_id?: string | null
@@ -2055,6 +2526,7 @@ export type Database = {
           updated_at: string | null
           versioning_status: string
         }
+        ComputedFields: never
         Insert: {
           allowed_mime_types?: string[] | null
           avif_autodetection?: boolean | null
@@ -2099,6 +2571,7 @@ export type Database = {
           type: Database["storage"]["Enums"]["buckettype"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deleted_at?: string | null
@@ -2126,6 +2599,7 @@ export type Database = {
           type: Database["storage"]["Enums"]["buckettype"]
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id: string
@@ -2148,6 +2622,7 @@ export type Database = {
           name: string
           version: string | null
         }
+        ComputedFields: never
         Insert: {
           attempted_at?: string
           bucket_id: string
@@ -2171,6 +2646,7 @@ export type Database = {
           id: number
           name: string
         }
+        ComputedFields: never
         Insert: {
           executed_at?: string | null
           hash: string
@@ -2203,6 +2679,7 @@ export type Database = {
           user_metadata: Json | null
           version: string | null
         }
+        ComputedFields: never
         Insert: {
           archived_at?: string | null
           bucket_id?: string | null
@@ -2215,7 +2692,7 @@ export type Database = {
           name?: string | null
           owner?: string | null
           owner_id?: string | null
-          path_tokens?: string[] | null
+          path_tokens?: never
           updated_at?: string | null
           user_metadata?: Json | null
           version?: string | null
@@ -2232,7 +2709,7 @@ export type Database = {
           name?: string | null
           owner?: string | null
           owner_id?: string | null
-          path_tokens?: string[] | null
+          path_tokens?: never
           updated_at?: string | null
           user_metadata?: Json | null
           version?: string | null
@@ -2260,6 +2737,7 @@ export type Database = {
           user_metadata: Json | null
           version: string
         }
+        ComputedFields: never
         Insert: {
           bucket_id: string
           created_at?: string
@@ -2307,6 +2785,7 @@ export type Database = {
           upload_id: string
           version: string
         }
+        ComputedFields: never
         Insert: {
           bucket_id: string
           created_at?: string
@@ -2360,6 +2839,7 @@ export type Database = {
           name: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           bucket_id: string
           created_at?: string
@@ -2474,7 +2954,7 @@ export type Database = {
           version: string
         }[]
       }
-      operation: { Args: never; Returns: string }
+      operation: { Args: Record<PropertyKey, never>; Returns: string }
       reconcile_lifecycle_state: {
         Args: { policy_changed: boolean; target_bucket_id: string }
         Returns: undefined
