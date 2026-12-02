@@ -4,7 +4,7 @@
 // Lancer : node --experimental-strip-types --test src/lib/__checks__/company-match.check.ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { isCertainMatch, toMatches, toSqlCandidates } from '../company-match.ts'
+import { isCertainMatch, toMatches, toSqlCandidates } from '../../../supabase/functions/_shared/company-match.ts'
 
 test('les candidats sont traduits pour la fonction SQL, champs absents à null', () => {
   assert.deepEqual(

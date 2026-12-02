@@ -5,9 +5,9 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type { Context } from './context.ts'
 import type { RegistryCompany } from './sources.ts'
+import { toMatches, toSqlCandidates, type MatchedBy } from '../_shared/company-match.ts'
 import {
   NAF_SECTION_LABELS,
-  domainFromUrl,
   isNonDiffusible,
   sizeCategoryFromHeadcount,
   toTitleCase,
@@ -53,48 +53,41 @@ function latestFinances(registry: RegistryCompany | null) {
 }
 
 /**
- * SIREN déjà présents parmi les entreprises de l'utilisateur
+ * Entreprises déjà suivies parmi les candidats d'une page de résultats, en un seul appel : la règle unique
+ * des doublons (fonction SQL match_companies, migration 00099, partagée avec les écrans). Reconnues :
+ * - même SIREN (en France) ;
+ * - même nom qu'une fiche sans autre SIREN ni site, par exemple ajoutée à la main sous « Dupont » quand
+ *   le registre dit « DUPONT SARL ». Sans ce rapprochement, Sophie créait une seconde fiche.
+ * Renvoie, par SIREN reconnu, la façon dont il l'a été.
  */
-export async function knownSirens(admin: SupabaseClient, userId: string, sirens: string[]): Promise<Set<string>> {
-  if (sirens.length === 0) return new Set()
-
-  const { data, error } = await admin
-    .from('companies')
-    .select('registration_id')
-    .eq('user_id', userId)
-    .eq('country', 'FR')
-    .in('registration_id', sirens)
-
-  if (error) throw error
-  return new Set((data ?? []).map((row: { registration_id: string }) => row.registration_id))
-}
-
-/**
- * Entreprise déjà suivie : par SIREN, sinon par domaine du site, sinon par nom exact
- * (sans tenir compte de la casse). Le nom seul ne sert qu'en dernier recours.
- */
-export async function findExistingCompany(
+export async function knownCompanies(
   admin: SupabaseClient,
   userId: string,
-  { siren, website, name }: { siren?: string | null; website?: string | null; name?: string | null }
-): Promise<{ id: string; name: string; naf_code: string | null } | null> {
-  const domain = domainFromUrl(website)
-  const lookups: [string, string, 'eq' | 'ilike'][] = []
-  if (siren) lookups.push(['registration_id', siren, 'eq'])
-  if (domain) lookups.push(['website_domain', domain, 'eq'])
-  // ilike sans joker : égalité insensible à la casse (on neutralise % et _)
-  if (name) lookups.push(['name', name.replace(/[\\%_]/g, (char) => `\\${char}`), 'ilike'])
+  candidates: { siren: string; name?: string | null }[]
+): Promise<Map<string, MatchedBy>> {
+  const known = new Map<string, MatchedBy>()
+  if (candidates.length === 0) return known
 
-  for (const [column, value, operator] of lookups) {
-    const query = admin.from('companies').select('id, name, naf_code').eq('user_id', userId)
-    const { data, error } = await (operator === 'eq' ? query.eq(column, value) : query.ilike(column, value))
-      .limit(1)
-      .maybeSingle()
-    if (error) throw error
-    if (data) return data
-  }
+  const { data, error } = await admin.rpc('match_companies', {
+    p_user_id: userId,
+    p_candidates: toSqlCandidates(
+      candidates.map(({ siren, name }) => ({ registrationId: siren, name: name ?? null, country: 'FR' }))
+    ),
+  })
+  if (error) throw error
 
-  return null
+  toMatches(data ?? [], candidates.length).forEach((match, index) => {
+    const siren = candidates[index]?.siren
+    if (match && siren) known.set(siren, match.matchedBy)
+  })
+  return known
+}
+
+/** Raison de l'écart d'une entreprise déjà suivie (null : pas encore suivie) */
+export function alreadyKnownReason(known: Map<string, MatchedBy>, siren: string): string | null {
+  const matchedBy = known.get(siren)
+  if (!matchedBy) return null
+  return matchedBy === 'name' ? 'Déjà dans vos entreprises (même nom)' : 'Déjà dans vos entreprises'
 }
 
 /**

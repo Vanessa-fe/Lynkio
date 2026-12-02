@@ -33,7 +33,7 @@ import {
   toTitleCase,
   truncate,
 } from './rules.ts'
-import { insertCompany, insertDirectors, insertSignal, knownSirens } from './store.ts'
+import { alreadyKnownReason, insertCompany, insertDirectors, insertSignal, knownCompanies } from './store.ts'
 
 // Premier passage : deux semaines de créations
 const FIRST_RUN_LOOKBACK_DAYS = 14
@@ -61,8 +61,12 @@ export async function detectRecentCreations(
 
     if (page.records.length === 0) break
 
-    const sirens = page.records.map(bodaccSiren).filter((siren): siren is string => !!siren)
-    const known = await knownSirens(admin, context.userId, sirens)
+    // Déjà suivies : même SIREN, ou même nom qu'une fiche ajoutée sans SIREN (règle unique des doublons)
+    const candidates = page.records.flatMap((record) => {
+      const siren = bodaccSiren(record)
+      return siren ? [{ siren, name: bodaccLegalEntity(record)?.denomination ?? record.commercant }] : []
+    })
+    const known = await knownCompanies(admin, context.userId, candidates)
 
     for (const record of page.records) {
       if (budget.remaining <= 0 || stats.seen >= MAX_RECORDS_PER_RUN) break pages
@@ -75,8 +79,9 @@ export async function detectRecentCreations(
         skip(stats, 'SIREN illisible')
         continue
       }
-      if (known.has(siren)) {
-        skip(stats, 'Déjà dans vos entreprises')
+      const knownReason = alreadyKnownReason(known, siren)
+      if (knownReason) {
+        skip(stats, knownReason)
         continue
       }
 
@@ -84,7 +89,7 @@ export async function detectRecentCreations(
       if (reason) {
         skip(stats, reason)
       } else {
-        known.add(siren)
+        known.set(siren, 'registration')
         budget.remaining--
       }
     }

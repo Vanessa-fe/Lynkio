@@ -10,7 +10,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { newSourceStats, skip, type Budget, type Context, type Settings, type SourceStats } from './context.ts'
 import { BODACC_PAGE_SIZE, bodaccLegalEntity, fetchBodaccSales, fetchRegistryCompany, type BodaccCreation } from './sources.ts'
 import { daysAgo, isCivilCompany, isNonDiffusible, matchesExcludedKeyword, summarizeActivity, toTitleCase } from './rules.ts'
-import { insertCompany, insertDirectors, insertSignal, knownSirens } from './store.ts'
+import { alreadyKnownReason, insertCompany, insertDirectors, insertSignal, knownCompanies } from './store.ts'
 import { eventExpiry, readTakeover, type Takeover } from '../_shared/company-events.ts'
 
 // Premier passage : deux semaines de reprises
@@ -38,8 +38,10 @@ export async function detectRecentTakeovers(
     if (page.records.length === 0) break
 
     const takeovers = page.records.map((record) => ({ record, takeover: readTakeover(record) }))
+    // Déjà suivies (règle unique des doublons) : le nom de l'acheteur n'est connu qu'après lecture du
+    // registre, la reconnaissance se fait donc par SIREN
     const sirens = takeovers.map(({ takeover }) => takeover?.siren).filter((siren): siren is string => !!siren)
-    const known = await knownSirens(admin, context.userId, sirens)
+    const known = await knownCompanies(admin, context.userId, sirens.map((siren) => ({ siren })))
 
     for (const { record, takeover } of takeovers) {
       if (budget.remaining <= 0 || stats.seen >= MAX_RECORDS_PER_RUN) break pages
@@ -58,8 +60,9 @@ export async function detectRecentTakeovers(
         skip(stats, 'SIREN illisible')
         continue
       }
-      if (known.has(takeover.siren)) {
-        skip(stats, 'Déjà dans vos entreprises')
+      const knownReason = alreadyKnownReason(known, takeover.siren)
+      if (knownReason) {
+        skip(stats, knownReason)
         continue
       }
 
@@ -67,7 +70,7 @@ export async function detectRecentTakeovers(
       if (reason) {
         skip(stats, reason)
       } else {
-        known.add(takeover.siren)
+        known.set(takeover.siren, 'registration')
         budget.remaining--
       }
     }
