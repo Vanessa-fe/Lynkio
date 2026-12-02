@@ -1,7 +1,8 @@
 // Veille des entreprises déjà suivies : à chaque passage complet, Sophie vérifie quelques
 // entreprises (les moins récemment vérifiées) dans les sources officielles et gratuites, sans IA :
 //   - BODACC : nouveau dirigeant, siège transféré, reprise d'un commerce ;
-//   - registre : nouvel établissement.
+//   - registre : nouvel établissement ;
+//   - site (quand il est connu) : constats sur la page d'accueil, propres à certains métiers.
 // Aucune entreprise n'est créée : la veille ajoute seulement des signaux prouvés (annonce ou fiche
 // officielle, avec sa date). Une source qui ne répond pas n'arrête ni la veille ni le passage.
 
@@ -11,6 +12,8 @@ import { fetchBoampAwards, fetchBodaccChanges, fetchRegistryCompany, fetchRegist
 import { daysAgo, sizeCategoryFromHeadcount, toTitleCase } from './rules.ts'
 import { insertSignal } from './store.ts'
 import { takeoverSignal } from './detect-takeovers.ts'
+import { publicPage } from '../_shared/public-page.ts'
+import { observeSite } from '../_shared/site-observations.ts'
 import {
   COMPANY_EVENT_WINDOW_DAYS,
   bodaccAdministration,
@@ -35,6 +38,10 @@ const RECHECK_DAYS = 7
 // (la fonction a une durée limitée ; les recherches passent avant)
 const WATCH_MAX_MS = 45_000
 const SIREN = /^\d{9}$/
+// Sites relus au plus par passage, délai avant de relire le même, et temps maximal
+const SITES_PER_RUN = 15
+const SITE_RECHECK_DAYS = 30
+const SITES_MAX_MS = 20_000
 
 type WatchedCompany = {
   id: string
@@ -108,7 +115,64 @@ export async function watchCompanyEvents(admin: SupabaseClient, context: Context
     if (updateError) console.error('watch checked_at', updateError)
   }
 
+  try {
+    stats.signalsAdded += await checkWebsites(admin, context, stats)
+  } catch (cause) {
+    console.error('watch websites', cause)
+    skip(stats, 'Sites indisponibles pour une vérification')
+  }
+
   return stats
+}
+
+/**
+ * Constats sur la page d'accueil des entreprises dont le site est connu (toutes, même hors de
+ * France) ; la base transforme les constats en signaux (sync_website_observation_signals).
+ */
+async function checkWebsites(admin: SupabaseClient, context: Context, stats: SourceStats): Promise<number> {
+  const recheckBefore = new Date(Date.now() - SITE_RECHECK_DAYS * 86_400_000).toISOString()
+  const { data, error } = await admin
+    .from('companies')
+    .select('id, website')
+    .eq('user_id', context.userId)
+    .not('website', 'is', null)
+    .neq('website', '')
+    .or(`website_observed_at.is.null,website_observed_at.lt.${recheckBefore}`)
+    .order('website_observed_at', { ascending: true, nullsFirst: true })
+    .limit(SITES_PER_RUN)
+  if (error) throw error
+
+  const deadline = Date.now() + SITES_MAX_MS
+  let observed = 0
+  for (const company of (data ?? []) as { id: string; website: string }[]) {
+    if (Date.now() > deadline) break
+    let observations
+    try {
+      const page = await publicPage(company.website)
+      observations = observeSite(page.finalUrl, page.html)
+    } catch (cause) {
+      // Site injoignable ou lecture refusée : on réessaiera au prochain délai, sans rien conclure
+      console.error('watch website read', company.website, cause instanceof Error ? cause.message : cause)
+      skip(stats, 'Site illisible pour une vérification')
+      const { error: dateError } = await admin
+        .from('companies')
+        .update({ website_observed_at: new Date().toISOString() })
+        .eq('id', company.id)
+        .eq('user_id', context.userId)
+        .eq('website', company.website)
+      if (dateError) console.error('watch website date', dateError)
+      continue
+    }
+    const { error: updateError } = await admin
+      .from('companies')
+      .update({ website_observations: observations, website_observed_at: observations.observedAt })
+      .eq('id', company.id)
+      .eq('user_id', context.userId)
+      .eq('website', company.website)
+    if (updateError) console.error('watch website', updateError)
+    else observed += observations.signals.length
+  }
+  return observed
 }
 
 /** Nouveau dirigeant, siège transféré : seulement l'annonce la plus récente de chaque sorte */

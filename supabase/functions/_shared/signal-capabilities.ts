@@ -274,6 +274,29 @@ export const SIGNAL_CAPABILITIES: readonly SignalCapability[] = [
     ],
   },
   {
+    id: 'site_homepage_observations',
+    label: 'Constats sur la page d’accueil',
+    detectionLabel: 'Analyse du site depuis la fiche, et veille des entreprises suivies',
+    family: 'site_analysis',
+    area: 'editorial',
+    purpose: 'signal',
+    trigger: 'during_search',
+    inputs: ['website'],
+    method:
+      'Règles simples sur le HTML de la page d’accueil : balise viewport absente, description absente, aucune vidéo, photos de banques d’images, aucun lien vers un réseau social (contenu lu seulement si la page s’affiche sans JavaScript)',
+    cost: { ai: 'none', network: 'site_fetch' },
+    reliability: 'medium',
+    source: 'site',
+    evidence: 'page_url',
+    signals: ['outdated_website', 'missing_meta_description', 'no_site_video', 'stock_photos', 'no_social_links'],
+    implementedIn: [
+      'supabase/functions/_shared/site-observations.ts',
+      'src/lib/actions/companies.ts (analyzeCompanyWebsite)',
+      'supabase/functions/prospection-run/detect-company-events.ts (checkWebsites)',
+      'supabase/migrations/00095_site_observation_signals.sql (sync_website_observation_signals)',
+    ],
+  },
+  {
     id: 'company_web_research',
     label: 'Analyse approfondie d’une entreprise',
     detectionLabel: 'Analyse approfondie : recherche sur Internet par votre IA, depuis la fiche',
@@ -321,9 +344,13 @@ export const SIGNAL_TYPE_AVAILABILITY: Readonly<Record<string, 'available' | 'un
   reorganisation: 'available',
   tech_stack_match: 'available',
   website_http_observed: 'available',
+  outdated_website: 'available',
+  missing_meta_description: 'available',
+  no_site_video: 'available',
+  stock_photos: 'available',
+  no_social_links: 'available',
   linkedin_post_request: 'unavailable',
   no_website: 'unavailable',
-  outdated_website: 'unavailable',
   slow_website: 'unavailable',
   inactive_blog: 'unavailable',
   job_posting_dev: 'retired',
@@ -378,6 +405,11 @@ export const OPPORTUNITY_EVENTS: readonly OpportunityEvent[] = [
   { key: 'branch_opened', label: 'Nouvel établissement', meaning: 'établissement secondaire ouvert il y a moins de six mois (registre officiel)', signal: 'branch_opened' },
   { key: 'website_technology', label: 'Technologie que vous maîtrisez', meaning: 'technologie du site repérée dans son code', signal: 'tech_stack_match' },
   { key: 'website_not_secure', label: 'Site non sécurisé (HTTP)', meaning: 'la page d’accueil répond sans HTTPS', signal: 'website_http_observed' },
+  { key: 'website_not_mobile', label: 'Site non adapté au mobile', meaning: 'la page d’accueil n’est pas prévue pour le téléphone (site ancien, à refaire)', signal: 'outdated_website' },
+  { key: 'website_no_description', label: 'Pas de description pour Google', meaning: 'la page d’accueil n’a pas de description pour les moteurs de recherche (textes et référencement négligés)', signal: 'missing_meta_description' },
+  { key: 'website_no_video', label: 'Aucune vidéo sur le site', meaning: 'ni vidéo ni chaîne vidéo sur la page d’accueil', signal: 'no_site_video' },
+  { key: 'website_stock_photos', label: 'Photos de banques d’images', meaning: 'la page d’accueil utilise des photos achetées (Shutterstock, iStock…), pas les siennes', signal: 'stock_photos' },
+  { key: 'website_no_social', label: 'Aucun réseau social sur le site', meaning: 'la page d’accueil ne renvoie vers aucun réseau social', signal: 'no_social_links' },
   { key: 'new_establishment', label: 'Ouverture annoncée', meaning: 'nouveau lieu, boutique, restaurant, agence ou site annoncé publiquement', signal: 'new_establishment' },
   { key: 'product_launch', label: 'Lancement d’une offre', meaning: 'nouveau produit, nouvelle gamme, nouveau service ou nouvelle plateforme annoncés', signal: 'product_launch' },
   { key: 'funding_round', label: 'Levée de fonds', meaning: 'financement annoncé publiquement (rare pour une TPE)', signal: 'funding_round' },
@@ -391,21 +423,35 @@ export const OPPORTUNITY_EVENTS: readonly OpportunityEvent[] = [
 ]
 
 /**
- * Signaux propres au développement web (technique du site, logiciels) : réservés aux développeurs
- * web. Jamais montrés ni proposés par Sophie à un autre métier (graphiste, recruteur, rédacteur…).
+ * Signaux propres à certains métiers : un signal de cette liste n'est montré dans les réglages, et
+ * proposé par Sophie, qu'aux métiers cités. Les autres signaux valent pour tous les métiers.
  */
-export const TECH_ONLY_SIGNALS: readonly string[] = ['tech_stack_match', 'website_http_observed', 'digital_transformation', 'software_change']
-
-/** Le métier a-t-il droit aux signaux techniques ? Seul le développement web */
-export function techSignalsAllowed(professionKey: string | null | undefined): boolean {
-  return professionKey === 'web_developer'
+export const TRADE_SIGNALS: Readonly<Record<string, readonly string[]>> = {
+  tech_stack_match: ['web_developer'],
+  website_http_observed: ['web_developer'],
+  digital_transformation: ['web_developer'],
+  software_change: ['web_developer'],
+  outdated_website: ['web_developer', 'designer'],
+  missing_meta_description: ['copywriter_seo', 'web_developer'],
+  no_site_video: ['video_photo', 'marketing_communication'],
+  stock_photos: ['video_photo', 'designer'],
+  no_social_links: ['marketing_communication'],
 }
 
-/** Événements que Sophie peut proposer à ce métier (sans les signaux techniques hors développement web) */
+/** Le signal est-il propre à certains métiers ? */
+export function isTradeSignal(signalType: string): boolean {
+  return signalType in TRADE_SIGNALS
+}
+
+/** Ce métier peut-il voir et se voir proposer ce signal ? */
+export function signalAllowedFor(signalType: string, professionKey: string | null | undefined): boolean {
+  const trades = TRADE_SIGNALS[signalType]
+  return !trades || (!!professionKey && trades.includes(professionKey))
+}
+
+/** Événements que Sophie peut proposer à ce métier */
 export function opportunityEventsFor(professionKey: string | null | undefined): OpportunityEvent[] {
-  return OPPORTUNITY_EVENTS.filter(
-    (event) => techSignalsAllowed(professionKey) || !event.signal || !TECH_ONLY_SIGNALS.includes(event.signal)
-  )
+  return OPPORTUNITY_EVENTS.filter((event) => !event.signal || signalAllowedFor(event.signal, professionKey))
 }
 
 /** Au plus autant d'événements recommandés : l'écran reste simple */

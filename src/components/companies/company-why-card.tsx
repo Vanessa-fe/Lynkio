@@ -173,7 +173,7 @@ export function CompanyWhyCard({
           <p className="text-muted-foreground">
             {signalCount === 0
               ? 'Aucun signal observé pour l’instant.'
-              : `${signalCount} signal${signalCount > 1 ? 's' : ''} observé${signalCount > 1 ? 's' : ''} : voir le détail plus bas.`}
+              : `${signalCount} ${signalCount > 1 ? 'signaux observés' : 'signal observé'} : voir le détail plus bas.`}
           </p>
         </section>
 

@@ -30,7 +30,7 @@ import type { IcpProfile } from '@/types'
 import type { RecommendationView, SignalWeightOption } from '@/lib/queries/icp'
 import { SignalAdvisorDialog } from '@/components/settings/signal-advisor-dialog'
 import { groupSignalsForSettings } from '@/lib/constants/signals'
-import { TECH_ONLY_SIGNALS } from '../../../supabase/functions/_shared/signal-capabilities'
+import { isTradeSignal, signalAllowedFor } from '../../../supabase/functions/_shared/signal-capabilities'
 import {
   DETECTABLE_TECHNOLOGIES,
   type DetectableTechnology,
@@ -105,13 +105,12 @@ export function IcpForm({
   const keywords = useWatch({ control, name: 'excludeKeywords' }) ?? []
   const searchKeywords = useWatch({ control, name: 'searchKeywords' }) ?? []
   const isWebDeveloper = professionKey === 'web_developer'
-  // Signaux techniques (site, logiciels) : un bloc à part, propre au développement web
-  const isTech = (signal: SignalWeightOption) => TECH_ONLY_SIGNALS.includes(signal.key)
+  // Signaux propres au métier (site, technique) : un bloc à part, seulement pour les métiers concernés
   const { suggested: suggestedSignals, deep: deepSignals, other: groupedOther } = groupSignalsForSettings(
-    signals.filter((signal) => !isTech(signal))
+    signals.filter((signal) => !isTradeSignal(signal.key))
   )
-  const techSignals = signals
-    .filter((signal) => isTech(signal) && signal.availability === 'available')
+  const tradeSignals = signals
+    .filter((signal) => isTradeSignal(signal.key) && signalAllowedFor(signal.key, professionKey) && signal.availability === 'available')
     .sort((a, b) => b.defaultWeight - a.defaultWeight)
   const otherSignals = groupedOther
   const mainSignals = [...suggestedSignals, ...deepSignals]
@@ -313,12 +312,15 @@ export function IcpForm({
             <p className="text-sm text-muted-foreground">Aucun signal actif pour l&apos;instant.</p>
           )}
 
-          {isWebDeveloper && techSignals.length > 0 && (
-            <section className="space-y-2 rounded-lg border p-4" aria-labelledby="signals-tech">
-              <h3 id="signals-tech" className="font-medium">
-                Propres au développement web
-              </h3>
-              <div className="divide-y">{techSignals.map(renderSignal)}</div>
+          {tradeSignals.length > 0 && (
+            <section className="space-y-2 rounded-lg border p-4" aria-labelledby="signals-trade">
+              <div>
+                <h3 id="signals-trade" className="font-medium">
+                  Propres à votre métier
+                </h3>
+                <p className="text-sm text-muted-foreground">Repérés sur le site de l&apos;entreprise, quand il est connu.</p>
+              </div>
+              <div className="divide-y">{tradeSignals.map(renderSignal)}</div>
             </section>
           )}
 

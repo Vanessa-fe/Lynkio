@@ -62,6 +62,19 @@ const DEFAULT_LEADS: Record<string, string> = {
   branch_opened: 'Un nouvel établissement demande souvent de l’aide pour s’installer et se faire connaître.',
   tech_stack_match: 'Vous maîtrisez cette technologie : vous pourriez faire évoluer son site sans repartir de zéro.',
   website_http_observed: 'Un site non sécurisé peut être une occasion de proposer une mise à jour, à aborder avec tact.',
+  outdated_website: 'Un site pensé avant les téléphones est souvent à refaire : proposez de le moderniser, sans critiquer l’existant.',
+  missing_meta_description: 'Sans description, Google choisit seul ce qu’il affiche : des textes soignés l’aideraient à être mieux présenté.',
+  no_site_video: 'Une courte vidéo montrerait l’entreprise en action : c’est une piste à proposer simplement.',
+  stock_photos: 'Des photos à elle, de son équipe ou de ses produits, la rendraient plus reconnaissable que des images achetées.',
+  no_social_links: 'Sans réseau social mis en avant, sa communication a de la marge : proposez une présence simple à tenir.',
+}
+
+// Constats sur la page d'accueil (_shared/site-observations.ts)
+const SITE_FACTS: Record<string, string> = {
+  outdated_website: 'Sa page d’accueil n’est pas adaptée au téléphone',
+  missing_meta_description: 'Sa page d’accueil n’a pas de description pour Google',
+  no_site_video: 'Aucune vidéo sur sa page d’accueil',
+  no_social_links: 'Sa page d’accueil ne renvoie vers aucun réseau social',
 }
 
 function text(value: unknown): string {
@@ -125,6 +138,11 @@ export function explainSignal(
       : `Son site utilise une technologie que vous avez choisie, d’après son analyse du ${frenchDate(signal.detected_at)}.`
   } else if (signal.signal_type === 'website_http_observed') {
     fact = `Sa page d’accueil répondait encore en HTTP, sans connexion sécurisée, le ${frenchDate(signal.detected_at)}.`
+  } else if (signal.signal_type === 'stock_photos') {
+    const banks = Array.isArray(evidence.banques) ? evidence.banques.map(String) : []
+    fact = `Sa page d’accueil utilise des photos de banques d’images${banks.length > 0 ? ` (${banks.join(', ')})` : ''}, constaté le ${frenchDate(signal.detected_at)}.`
+  } else if (SITE_FACTS[signal.signal_type]) {
+    fact = `${SITE_FACTS[signal.signal_type]}, constaté le ${frenchDate(signal.detected_at)}.`
   } else {
     fact = `${label}${eventDate ? `, le ${frenchDate(eventDate)}` : ''}.`
   }
