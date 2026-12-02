@@ -124,3 +124,30 @@ export function prospectingStage<T extends MeaningStage>(stages: T[], currentSta
   const arrivalOrder = current?.order ?? open.find((stage) => stage.is_default)?.order ?? -1
   return open.find((stage) => !stage.is_default && stage.order > arrivalOrder) ?? null
 }
+
+/** Ce que fait « Commencer à prospecter » d'une fiche (voir planStartProspecting) */
+export type StartProspectingPlan<T extends MeaningStage> =
+  | { kind: 'unknown_stage' } // étape choisie qui n'est pas du compte
+  | { kind: 'exclude'; stage: T } // « Hors cible » : découverte écartée, pas de démarche
+  | { kind: 'change_stage'; stage: T } // déjà en démarche : seulement l'étape choisie
+  | { kind: 'nothing' } // déjà en démarche, sans étape choisie
+  | { kind: 'start'; stage: T | null; chosen: boolean } // entre en démarche, dans cette étape (null : la sienne)
+
+/**
+ * « Commencer à prospecter » (lot 1.8b) : l'entreprise découverte entre dans le suivi commercial.
+ * - Étape choisie (liste « Choisir une étape… ») : elle y va directement.
+ * - « Hors cible » l'écarte sans la mettre en démarche (elle reste connue, les recherches ne la reproposent pas).
+ * - Sans étape : prospectingStage (« À contacter », ou l'étape en cours suivante).
+ * - Déjà en démarche : seulement l'étape choisie, s'il y en a une.
+ */
+export function planStartProspecting<T extends MeaningStage>(
+  company: { stage_id: string | null; engaged_at: string | null },
+  stages: T[],
+  stageId?: string
+): StartProspectingPlan<T> {
+  const chosen = stageId ? stages.find((stage) => stage.id === stageId) : undefined
+  if (stageId && !chosen) return { kind: 'unknown_stage' }
+  if (chosen?.kind === 'excluded') return { kind: 'exclude', stage: chosen }
+  if (company.engaged_at) return chosen ? { kind: 'change_stage', stage: chosen } : { kind: 'nothing' }
+  return { kind: 'start', stage: chosen ?? prospectingStage(stages, company.stage_id), chosen: !!chosen }
+}

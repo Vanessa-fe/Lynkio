@@ -162,7 +162,7 @@ Renvoie la fiche et la méthode : `registration`, `domain` ou `name`.
       e-mail sortant (dernier échange, « en démarche », étape « Contacté ») ; message noté en un clic puis
       supprimé (étape revenue à « À contacter ») ; brouillon marqué envoyé ; brouillon WhatsApp confirmé après
       une opposition → refusé avec le bon message, brouillon intact. Migration : aucune
-- [ ] 4.3 Prospects, en trois PR (tableau des cas validé le 2/12 ; une PR à la fois)
+- [x] 4.3 Prospects, en trois PR (tableau des cas validé le 2/12 ; une PR à la fois)
   - [x] A. `createProspect` + « Nouvelle personne » + rattachement. Migration `00101` (additive, appliquée le 2/12
         avec feu vert) : `create_prospect` et `attach_individual_to_new_company` écrivent fiche et personne en une
         seule transaction ; plus aucune compensation (suppression après coup). Tout ce qui peut échouer est vérifié
@@ -181,7 +181,15 @@ Renvoie la fiche et la méthode : `registration`, `domain` ou `name`.
         valide enregistré « 0417497106 »), plus prochaine action et changement d'étape depuis la fiche. B3 : écran
         des offres France Travail masqué depuis le 13/11, même contrat que B2 (`data.id`). B6 : test node
         (`blockedReason`). Migration : aucune
-  - [ ] C. « Commencer à prospecter » (dont C6 : confirmation sur la carte de Sophie)
+  - [x] C. « Commencer à prospecter » et « Retirer du suivi » dans `services/prospecting.ts`. La décision (quelle
+        étape, écarter ou non) est une fonction pure, `planStartProspecting` (`stage-meaning.ts`, à côté de
+        `prospectingStage`) ; le service ne fait que lire et écrire. Nouveau : l'écriture n'a lieu que si la fiche
+        est encore dans l'état de départ (pas en démarche pour entrer, en démarche pour sortir), donc un double
+        clic ou deux onglets ne notent pas l'entrée deux fois. Vrais tests sur le Compte Test : C1 et C6 (Sophie,
+        carte « Confirmer » : en démarche, chronologie notée, action « exécutée »), C2, C3, C4 (page restée
+        ouverte pendant une mise en démarche ailleurs : seule l'étape change, date d'entrée et chronologie
+        intactes), C5 (fiche puis étape supprimées pendant que la page est ouverte : « Entreprise introuvable »,
+        « Étape introuvable », rien d'écrit), C7. Tests node du plan (C1 à C5). Migration : aucune
 
 ## Étape 4 bis — Secret partagé pour les appels de pg_cron (décidé le 2/12)
 
@@ -262,6 +270,9 @@ secret (voir la dette technique). Change un comportement : feu vert, appliqué e
   colonnes (chiffres) et dirigeants → contacts, et n'applique pas la même règle que l'ajout : elle enrichit une
   entreprise opposée à la prospection (seules les données masquées sont écartées) et y ajoute ses dirigeants.
   À aligner sur `blockedReason` et `services/company-rows.ts` (change un comportement)
+- Entrée ou sortie du suivi : la démarche puis la note de chronologie, en deux écritures. Si la note échoue, la
+  démarche est enregistrée sans elle (échec journalisé). Même option que pour les dirigeants : une fonction SQL
+  additive si on veut le tout ou rien
 - Formulaire d'entreprise : « Commencer à prospecter » décoché avec une étape autre que celle d'arrivée → la
   fiche est quand même en démarche (trigger `engage_on_stage`, règle voulue). L'écran ne le signale pas
 - `ActionResult` redéfini dans 21 fichiers d'actions hors CRM (account, api-keys, auth, company-import,

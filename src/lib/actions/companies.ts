@@ -14,9 +14,9 @@ import { SEGMENTS } from '@/lib/constants/segments'
 import { getAuthUser } from '@/lib/supabase/auth'
 import { usesSiren } from '@/lib/countries'
 import { captureServerEvent } from '@/lib/posthog-server'
-import { prospectingStage, type MeaningStage } from '@/lib/stage-meaning'
 import { observeSite } from '../../../supabase/functions/_shared/site-observations'
 import * as companyService from '@/lib/services/companies'
+import * as prospecting from '@/lib/services/prospecting'
 import { withAppContext } from '@/lib/actions/context'
 import { actionError, type ActionResult } from '@/lib/actions/result'
 
@@ -83,113 +83,41 @@ export async function updateCompanyStage(
   return updateCompany(companyId, { stageId })
 }
 
-/**
- * « Commencer à prospecter » (lot 1.8b) : l'entreprise découverte entre dans le suivi commercial.
- * Avec une étape choisie (liste « Choisir une étape… »), elle y va directement ; « Hors cible » l'écarte
- * sans la mettre en démarche (elle reste connue, donc les recherches ne la reproposent pas).
- * Sans étape : encore dans l'étape d'arrivée, elle passe dans « À contacter » (ou l'étape en cours
- * suivante). L'entrée est notée dans sa chronologie.
- */
+/** « Commencer à prospecter » (lot 1.8b), avec ou sans étape choisie : règle dans src/lib/services/prospecting.ts */
 export async function startProspecting(companyId: string, stageId?: string): Promise<ActionResult> {
-  try {
-    const user = await getAuthUser()
-    if (!user) return { success: false, error: 'Vous devez être connecté' }
-    const supabase = await createClient()
+  return withAppContext(
+    async (ctx) => {
+      const result = await prospecting.startProspecting(ctx, companyId, stageId)
+      if (!result.ok) return actionError(result.error)
 
-    const [{ data: company }, { data: stages }] = await Promise.all([
-      supabase.from('companies').select('id, stage_id, engaged_at').eq('id', companyId).eq('user_id', user.id).maybeSingle(),
-      supabase.from('pipeline_stages').select('id, name, kind, role, order, is_default').eq('user_id', user.id),
-    ])
-    if (!company) return { success: false, error: 'Entreprise introuvable' }
-
-    const chosen = stageId ? (stages ?? []).find((stage) => stage.id === stageId) : undefined
-    if (stageId && !chosen) return { success: false, error: 'Étape introuvable' }
-
-    // « Hors cible » : découverte écartée, pas de démarche
-    if (chosen?.kind === 'excluded') {
-      const { error } = await supabase
-        .from('companies')
-        .update({ stage_id: chosen.id })
-        .eq('id', companyId)
-        .eq('user_id', user.id)
-      if (error) {
-        console.error('Exclude discovery error:', error)
-        return { success: false, error: 'Impossible de changer l\'étape' }
+      const started = result.data
+      if (started.outcome === 'excluded') captureServerEvent(ctx.userId, 'discovery_excluded')
+      if (started.outcome === 'started') {
+        captureServerEvent(ctx.userId, 'prospecting_started', {
+          stage_moved: started.stageMoved,
+          stage_chosen: started.stageChosen,
+        })
       }
-      captureServerEvent(user.id, 'discovery_excluded')
       revalidateProspecting(companyId)
       return { success: true }
-    }
-
-    if (company.engaged_at) {
-      return chosen ? updateCompanyStage(companyId, chosen.id) : { success: true }
-    }
-
-    const target = chosen ?? prospectingStage((stages ?? []) as MeaningStage[], company.stage_id)
-    const { error } = await supabase
-      .from('companies')
-      .update({ engaged_at: new Date().toISOString(), ...(target ? { stage_id: target.id } : {}) })
-      .eq('id', companyId)
-      .eq('user_id', user.id)
-    if (error) {
-      console.error('Start prospecting error:', error)
-      return { success: false, error: 'Impossible de commencer la prospection' }
-    }
-
-    await noteSystemEvent(supabase, user.id, companyId, 'Ajoutée au suivi commercial')
-    captureServerEvent(user.id, 'prospecting_started', { stage_moved: !!target, stage_chosen: !!chosen })
-    revalidateProspecting(companyId)
-    return { success: true }
-  } catch (error) {
-    console.error('Start prospecting error:', error)
-    return { success: false, error: 'Impossible de commencer la prospection' }
-  }
+    },
+    { unexpected: 'Impossible de commencer la prospection' }
+  )
 }
 
-/**
- * « Retirer du suivi » : l'entreprise redevient une découverte. Échanges, étape et historique sont
- * gardés ; la sortie est notée dans sa chronologie.
- */
+/** « Retirer du suivi » : l'entreprise redevient une découverte (échanges, étape et historique gardés) */
 export async function stopProspecting(companyId: string): Promise<ActionResult> {
-  try {
-    const user = await getAuthUser()
-    if (!user) return { success: false, error: 'Vous devez être connecté' }
-    const supabase = await createClient()
+  return withAppContext(
+    async (ctx) => {
+      const result = await prospecting.stopProspecting(ctx, companyId)
+      if (!result.ok) return actionError(result.error)
 
-    const { data, error } = await supabase
-      .from('companies')
-      .update({ engaged_at: null })
-      .eq('id', companyId)
-      .eq('user_id', user.id)
-      .select('id')
-      .maybeSingle()
-    if (error) {
-      console.error('Stop prospecting error:', error)
-      return { success: false, error: 'Impossible de retirer l\'entreprise du suivi' }
-    }
-    if (!data) return { success: false, error: 'Entreprise introuvable' }
-
-    await noteSystemEvent(supabase, user.id, companyId, 'Retirée du suivi commercial')
-    captureServerEvent(user.id, 'prospecting_stopped')
-    revalidateProspecting(companyId)
-    return { success: true }
-  } catch (error) {
-    console.error('Stop prospecting error:', error)
-    return { success: false, error: 'Impossible de retirer l\'entreprise du suivi' }
-  }
-}
-
-// Entrée ou sortie du suivi, dans la chronologie de la fiche (exclue des compteurs d'échanges)
-async function noteSystemEvent(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string,
-  companyId: string,
-  subject: string
-) {
-  const { error } = await supabase
-    .from('company_interactions')
-    .insert({ user_id: userId, company_id: companyId, type: 'system_event', status: 'done', subject })
-  if (error) console.error('System event error:', error)
+      if (result.data.stopped) captureServerEvent(ctx.userId, 'prospecting_stopped')
+      revalidateProspecting(companyId)
+      return { success: true }
+    },
+    { unexpected: 'Impossible de retirer l\'entreprise du suivi' }
+  )
 }
 
 function revalidateProspecting(companyId: string) {
