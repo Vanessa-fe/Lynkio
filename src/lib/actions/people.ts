@@ -12,8 +12,8 @@ import { addContactsToList } from '@/lib/actions/prospect-lists'
 import { actionError, type ActionResult } from '@/lib/actions/result'
 import { defaultStageId } from '@/lib/services/pipeline'
 import { contactPhone } from '@/lib/services/contacts'
-
-type Supabase = Awaited<ReturnType<typeof createClient>>
+import { matchCompany } from '@/lib/services/companies'
+import type { ReadContext } from '@/lib/services/types'
 
 function errorResult(error: unknown, fallback: string): ActionResult<never> {
   if (error instanceof ZodError) {
@@ -24,19 +24,14 @@ function errorResult(error: unknown, fallback: string): ActionResult<never> {
 }
 
 /**
- * Entreprise du même nom (sans tenir compte de la casse), pour ne pas créer de doublon
- * quand on tape le nom d'une entreprise déjà suivie
+ * Entreprise déjà suivie sous ce nom, pour ne pas créer de doublon quand on tape le nom d'une entreprise
+ * suivie : la règle unique des doublons (services/companies.ts). « Dupont SARL », « dupont » et
+ * « Dupont S.A.R.L. » désignent la même fiche ; une personne seule homonyme n'en est pas une.
+ * Si la vérification échoue, une nouvelle fiche est créée (comme avant).
  */
-async function findOrganizationByName(supabase: Supabase, userId: string, name: string) {
-  const { data } = await supabase
-    .from('companies')
-    .select('id')
-    .eq('user_id', userId)
-    .eq('kind', 'organization')
-    .ilike('name', name.replace(/[\\%_]/g, '\\$&'))
-    .limit(1)
-    .maybeSingle()
-  return data?.id ?? null
+async function existingOrganizationId(ctx: ReadContext, name: string): Promise<string | null> {
+  const match = await matchCompany(ctx, { name })
+  return match.ok ? (match.data?.companyId ?? null) : null
 }
 
 /**
@@ -103,7 +98,7 @@ export async function createPerson(input: PersonInput): Promise<ActionResult<{ c
       if (!data) return { success: false, error: 'Entreprise introuvable' }
       companyId = data.id
     } else if (validated.companyMode === 'new') {
-      companyId = await findOrganizationByName(supabase, user.id, validated.companyName!)
+      companyId = await existingOrganizationId({ supabase, userId: user.id }, validated.companyName!)
     }
 
     // Téléphone au format E.164, lu selon le pays de l'entreprise (une fiche créée ici est en France),
@@ -212,7 +207,7 @@ export async function attachIndividualToCompany(
       if (!name) return { success: false, error: 'Indiquez le nom de l\'entreprise' }
       if (name.length > 200) return { success: false, error: 'Le nom de l\'entreprise est trop long' }
 
-      companyId = await findOrganizationByName(supabase, user.id, name)
+      companyId = await existingOrganizationId({ supabase, userId: user.id }, name)
       if (!companyId) {
         const { data, error } = await supabase
           .from('companies')

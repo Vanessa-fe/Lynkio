@@ -101,7 +101,12 @@ Renvoie la fiche et la méthode : `registration`, `domain` ou `name`.
       la colonne générée `companies.website_domain` (une seule définition du domaine). Tests :
       `supabase/tests/company_match.sql` (23 noms, 6 domaines, 17 candidats, isolation, droits), répétés à blanc
       avant application. Sur les 700 fiches existantes : aucun doublon détecté. 500 candidats : 64 ms
-- [ ] 3.2 Services Next (formulaire entreprise, nouvelle personne, rattachement)
+- [x] 3.2 Service `matchCompanies` / `matchCompany` (`services/companies.ts`, traduction pure dans
+      `src/lib/company-match.ts`, testée). Formulaire entreprise (création, modification) : refus sur un doublon
+      certain seulement. Nouvelle personne et rattachement : réutilisent la fiche reconnue par le nom
+      (« atelier verif doublons » rejoint « Atelier Vérif Doublons SARL » ; avant, un doublon était créé).
+      Types de la base régénérés (24 tables et fonctions manquaient). Vrai test des trois chemins sur le
+      Compte Test, depuis un serveur lancé dans un worktree. Migration : aucune
 - [ ] 3.3 Recherche de Sophie (`prospection-run`) + redéploiement de la fonction
 - [ ] 3.4 Import CSV
 

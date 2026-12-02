@@ -12,7 +12,6 @@ import { blockedReason } from '@/lib/registry-parse'
 import {
   companySchemaFor,
   createCompanySchema,
-  toWebsiteDomain,
   type CreateCompanyInput,
   type UpdateCompanyInput,
 } from '@/lib/validations/company'
@@ -25,6 +24,9 @@ import { captureServerEvent } from '@/lib/posthog-server'
 import { prospectingStage, type MeaningStage } from '@/lib/stage-meaning'
 import { observeSite } from '../../../supabase/functions/_shared/site-observations'
 import { defaultStageId } from '@/lib/services/pipeline'
+import { matchCompany } from '@/lib/services/companies'
+import type { ReadContext } from '@/lib/services/types'
+import { isCertainMatch, type CompanyMatch } from '@/lib/company-match'
 import type { ActionResult } from '@/lib/actions/result'
 
 type CompanyUpdate = Database['public']['Tables']['companies']['Update']
@@ -37,46 +39,17 @@ function validationMessage(error: unknown): string | null {
 }
 
 /**
- * Cherche une entreprise existante avec le même site ou le même identifiant officiel (dans le même pays,
- * comme l'index uq_companies_registration). La base refuse de toute façon le doublon (index uniques) :
- * cette vérification sert uniquement à afficher un message qui nomme l'entreprise concernée.
+ * Entreprise déjà suivie avec le même identifiant officiel (dans le même pays) ou le même site : la règle
+ * unique des doublons (services/companies.ts), limitée ici aux critères certains, comme les index uniques de
+ * la base. Un nom proche n'empêche pas de créer une fiche depuis ce formulaire. La base refuse de toute
+ * façon le doublon : cette vérification sert à afficher un message qui nomme l'entreprise concernée.
  */
-async function findDuplicate(
-  userId: string,
-  website: string | null | undefined,
-  registrationId: string | null | undefined,
-  excludeId?: string,
-  country: string = DEFAULT_COUNTRY
-): Promise<{ id: string; name: string } | null> {
-  const supabase = await createClient()
-  const domain = toWebsiteDomain(website)
-
-  // Deux requêtes simples plutôt qu'un filtre .or() construit à partir de la saisie
-  const lookups = [
-    domain ? (['website_domain', domain] as const) : null,
-    registrationId ? (['registration_id', registrationId] as const) : null,
-  ]
-
-  for (const lookup of lookups) {
-    if (!lookup) continue
-
-    let query = supabase
-      .from('companies')
-      .select('id, name')
-      .eq('user_id', userId)
-      .eq(lookup[0], lookup[1])
-
-    if (lookup[0] === 'registration_id') query = query.eq('country', country)
-
-    if (excludeId) {
-      query = query.neq('id', excludeId)
-    }
-
-    const { data } = await query.limit(1).maybeSingle()
-    if (data) return data
-  }
-
-  return null
+async function certainDuplicate(
+  ctx: ReadContext,
+  candidate: { website?: string | null; registrationId?: string | null; country: string; excludeId?: string }
+): Promise<CompanyMatch | null> {
+  const match = await matchCompany(ctx, candidate)
+  return match.ok && isCertainMatch(match.data) ? match.data : null
 }
 
 export async function createCompany(
@@ -92,12 +65,15 @@ export async function createCompany(
       return { success: false, error: 'Vous devez être connecté pour ajouter une entreprise' }
     }
 
-    const duplicate = await findDuplicate(user.id, validated.website, validated.registrationId)
+    const duplicate = await certainDuplicate(
+      { supabase, userId: user.id },
+      { website: validated.website, registrationId: validated.registrationId, country: DEFAULT_COUNTRY }
+    )
     if (duplicate) {
       return {
         success: false,
         error: `Cette entreprise existe déjà : ${duplicate.name}`,
-        data: { id: duplicate.id },
+        data: { id: duplicate.companyId },
       }
     }
 
@@ -209,12 +185,9 @@ export async function updateCompany(
     const country = current?.country ?? DEFAULT_COUNTRY
     const validated = companySchemaFor(country).partial().parse(input)
 
-    const duplicate = await findDuplicate(
-      user.id,
-      validated.website,
-      validated.registrationId,
-      companyId,
-      country
+    const duplicate = await certainDuplicate(
+      { supabase, userId: user.id },
+      { website: validated.website, registrationId: validated.registrationId, country, excludeId: companyId }
     )
     if (duplicate) {
       return { success: false, error: `Cette entreprise existe déjà : ${duplicate.name}` }
