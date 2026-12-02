@@ -31,7 +31,10 @@ Exemple : « ajoute cette mission dans Filonea et programme une relance jeudi »
 | Feu vert explicite | Aucune migration n'est appliquée sur la base de production sans l'accord explicite de Vanessa, demandé pour chaque migration |
 | Migration **additive** | Nouvelle table, colonne, fonction ou index, sans effet sur l'existant : peut être appliquée **avant** la mise en ligne du code |
 | Migration qui **change un comportement** | Trigger, contrainte, règle RLS, modification ou suppression de colonne : appliquée **au moment de la mise en ligne** du code qui va avec ; Claude dit quand le faire |
+| Fonction existante réécrite | **Change un comportement**, même à résultats identiques et même si ses tests le prouvent : appliquée au moment de la mise en ligne, avec feu vert (précision du 2/12, après 00100) |
+| Fonction Supabase (Edge) redéployée | Change un comportement : redéployée après fusion, avec feu vert, depuis `main` à jour |
 | Dans chaque PR | Une ligne « Migration : additive », « Migration : change un comportement » ou « Migration : aucune », et l'ordre à suivre (appliquer puis mettre en ligne, ou l'inverse) |
+| Une PR à la fois | Pas de PR empilée : l'étape suivante part de `main` après la confirmation de mise en ligne de la précédente (consigne du 2/12) |
 
 Avant ces règles (pour mémoire) :
 - `00098` (trigger d'opposition RGPD) changeait un comportement : appliquée le 2/12 avant la mise en ligne du code.
@@ -39,6 +42,9 @@ Avant ces règles (pour mémoire) :
 - `00099` (doublons) : trois fonctions additives, plus la colonne générée `website_domain` recalculée par la
   nouvelle fonction. Selon ces règles, c'est une modification de colonne (même si les valeurs étaient identiques,
   vérifié) : appliquée le 2/12.
+- `00100` (doublons, lot entier) : deux fonctions additives, plus `match_companies` réécrite. Présentée à tort comme
+  « additive + réécriture sans changement de résultat » : réécrire une fonction utilisée change un comportement.
+  Appliquée le 2/12 avec le feu vert de Vanessa, avant la mise en ligne du code qui l'utilise.
 
 ### Vérifications faites le 2/12 (documentation)
 
@@ -203,6 +209,14 @@ Renvoie la fiche et la méthode : `registration`, `domain` ou `name`.
 - Politiques RLS de `reminders` (rôle `public`, `auth.uid()` non encapsulé)
 - Plusieurs actions s'appuient sur la RLS sans vérifier l'utilisatrice (`deleteCompanyInteraction`, `setCompanyContactOptOut`…) ; `updateCompanyContact` corrigé à l'étape 2
 - `service_role` dans `.env.local` alors que l'app ne la lit pas
+- **Sécurité, à planifier** : `prospection-run` (mode « scheduled ») et `sophie-email` sont déployées sans
+  vérification JWT et appelées par pg_cron **sans secret**. N'importe qui peut les appeler. Effet limité par
+  conception : elles ne traitent que le travail déjà arrivé à échéance, réservé de façon atomique
+  (`claim_due_prospection_runs`, `claim_sophie_emails`, exécutables par `service_role` seulement, vérifié le 2/12) :
+  un appel en trop avance au plus le travail prévu dans l'heure, sans recherche ni e-mail en plus. Reste le risque
+  d'appels répétés (quota d'invocations, coût). Correction proposée : secret partagé (Vault côté pg_cron, variable
+  d'environnement côté fonction, comparaison à temps constant) ; migration des jobs cron + redéploiement = change
+  un comportement
 - `updateReminder` (action) n'est appelée par aucun écran : convertie en 4.1, à supprimer ou à utiliser
 - `ActionResult` redéfini dans 21 fichiers d'actions hors CRM (account, api-keys, auth, company-import,
   company-lookup, data-retention, feedback, icp, linkedin-sequences, message-style, offer, pipeline-settings,
