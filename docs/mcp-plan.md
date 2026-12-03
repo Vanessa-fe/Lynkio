@@ -282,7 +282,14 @@ chacune mise en ligne et testée avant la suivante.
       `validations/reminder.ts` supprimées (`isReminderDueToday`, `isReminderDueThisWeek`, `getReminderUrgency` ;
       `isReminderOverdue` partira en B avec son dernier lecteur). Tests : SQL J1 (jours restants à Paris et à
       Montréal, cohérence avec `is_due` et `is_overdue`), node (lecture, tons, libellés)
-- [ ] B. Écrans de l'app : accueil (liste, compteurs, bandeau), liste des relances, semaine, pipeline
+- [x] B. Écrans de l'app : accueil (liste, compteurs, bandeau), liste des relances et fiche, semaine, pipeline.
+      Une seule lecture côté app (`getOpenReminders`, `countOpenReminders` dans `queries/reminders.ts`, via
+      `toOpenReminders`) ; historique lu dans la table (`getCompletedReminders`). `isReminderOverdue`,
+      `reminderDayKey` et `isSameParisDay` supprimées. Semaine : jours comptés à partir de l'aujourd'hui de la base
+      (`todayOf`, `shiftDay`). Vrais tests sur un build de production local (Compte Test, 3/12 vers 13 h 50) : J2 à
+      J7, J11 ; J12 : les quatre pages sont « ƒ Dynamic » au build et envoient `private, no-cache, no-store` ;
+      compteurs de l'accueil vérifiés (« 2 relances à faire, dont 1 en retard » : la relance de 9 h n'est plus en
+      retard à 13 h 47)
 - [ ] C. Sophie : suggestions, résumé, outils (« que dois-je faire ? », « noter un échange ») ; redéploiement de
       `sophie-chat`
 
@@ -370,6 +377,8 @@ chacune mise en ligne et testée avant la suivante.
   `todayInParis` (dates validées par Sophie), `parisTime` (relances créées par Sophie à 9 h, échanges à midi). La
   classification des relances suit le fuseau du compte depuis l'étape 6 bis ; l'affichage, non. Tous les comptes
   sont à Paris le 3/12 ; à aligner sur `user_profiles.timezone` quand une utilisatrice hors d'Europe arrivera
+- Page Suivi : « X relances trouvées sur N » ne compte dans N que les relances à faire ; avec le filtre « Toutes »
+  (terminées comprises), « 6 trouvées sur 5 ». Déjà le cas avant l'étape 6 bis
 - `ActionResult` redéfini dans 21 fichiers d'actions hors CRM (account, api-keys, auth, company-import,
   company-lookup, data-retention, feedback, icp, linkedin-sequences, message-style, offer, pipeline-settings,
   prospect-lists, prospection, signal-recommendation, signals, strategies, support, user-profile, whatsapp,

@@ -25,10 +25,11 @@ export function WelcomeBand({
   data: DashboardData
   unreadAlerts: number
 }) {
-  const { stats, todayReminders, lastRun, nextRunAt } = data
+  const { stats, lastRun, nextRunAt } = data
   const welcome = dashboardWelcome({
     overdueReminders: stats.overdueReminders,
-    todayReminders: Math.max(0, todayReminders.length - stats.overdueReminders),
+    // Du jour, pas encore en retard : compté par la base (vue reminders_open)
+    todayReminders: stats.dueReminders - stats.overdueReminders,
     newDiscoveries: stats.newDiscoveriesThisWeek,
     unreadAlerts,
     lastRunFailed: lastRun?.status === 'failed',

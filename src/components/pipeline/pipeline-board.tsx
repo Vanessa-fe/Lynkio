@@ -3,8 +3,6 @@
 import { useMemo, useOptimistic, useState, useSyncExternalStore, useTransition } from 'react'
 import Link from 'next/link'
 import { AnimatePresence, LayoutGroup, motion } from 'motion/react'
-import { differenceInCalendarDays, format } from 'date-fns'
-import { fr } from 'date-fns/locale'
 import {
   AlertCircle,
   Bell,
@@ -35,6 +33,12 @@ import { useToast } from '@/lib/hooks/use-toast'
 import { contactDisplayName } from '@/lib/validations/company'
 import { cn } from '@/lib/utils'
 import type { PipelineCard } from '@/lib/queries/pipeline'
+import {
+  dueDayPhrase,
+  formatDueOn,
+  reminderTone,
+  type ReminderTone,
+} from '../../../supabase/functions/_shared/open-reminders'
 import type { PipelineStage } from '@/types'
 
 type KindFilter = 'all' | 'organization' | 'individual'
@@ -101,15 +105,12 @@ type Column = {
 
 type Move = { id: string; stageId: string | null }
 
-type ReminderTone = 'overdue' | 'today' | 'soon' | 'later'
-
-function reminderInfo(dueAt: string): { tone: ReminderTone; label: string } {
-  const due = new Date(dueAt)
-  const days = differenceInCalendarDays(due, new Date())
-  if (days < 0) return { tone: 'overdue', label: `En retard · ${format(due, 'd MMM', { locale: fr })}` }
-  if (days === 0) return { tone: 'today', label: 'Relance aujourd\'hui' }
-  if (days === 1) return { tone: 'soon', label: 'Relance demain' }
-  return { tone: days <= 7 ? 'soon' : 'later', label: `Relance le ${format(due, 'd MMM', { locale: fr })}` }
+// Jours restants comptés par la base, dans le fuseau du compte (vue reminders_open)
+function reminderInfo(reminder: NonNullable<PipelineCard['nextReminder']>): { tone: ReminderTone; label: string } {
+  const tone = reminderTone(reminder.daysUntil)
+  if (tone === 'overdue') return { tone, label: `En retard · ${formatDueOn(reminder.dueOn, 'short')}` }
+  if (tone === 'today') return { tone, label: 'Relance aujourd’hui' }
+  return { tone, label: `Relance ${dueDayPhrase(reminder, 'short')}` }
 }
 
 // Les relances en retard d'abord, puis les plus proches, puis les mieux notées
@@ -129,7 +130,7 @@ function initials(contact: PipelineCard['contacts'][number]): string {
 }
 
 function isOverdue(card: PipelineCard): boolean {
-  return !!card.nextReminder && differenceInCalendarDays(new Date(card.nextReminder.dueAt), new Date()) < 0
+  return !!card.nextReminder?.isOverdue
 }
 
 /**
@@ -534,7 +535,7 @@ function BoardCard({
   onDragEnd: () => void
   onMove: (column: Column) => void
 }) {
-  const reminder = card.nextReminder ? reminderInfo(card.nextReminder.dueAt) : null
+  const reminder = card.nextReminder ? reminderInfo(card.nextReminder) : null
   const isIndividual = card.kind === 'individual'
   const people = isIndividual ? [] : card.contacts
 

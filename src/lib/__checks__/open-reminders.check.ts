@@ -7,7 +7,9 @@ import {
   dueDayPhrase,
   formatDueOn,
   reminderTone,
+  shiftDay,
   toOpenReminder,
+  todayOf,
   toOpenReminders,
   type OpenReminderRow,
 } from '../../../supabase/functions/_shared/open-reminders.ts'
@@ -109,4 +111,13 @@ test('jour en mots : relatif autour d’aujourd’hui, sinon la date (sans conve
   assert.equal(formatDueOn('2026-07-01', 'medium'), '1 juillet')
   // 1er janvier : jamais décalé à la veille, quel que soit le fuseau de la machine
   assert.equal(formatDueOn('2027-01-01', 'long'), 'vendredi 1 janvier')
+})
+
+test('semaine : aujourd’hui tel que la base l’a compté, jours décalés sans fuseau', () => {
+  assert.equal(todayOf([{ dueOn: '2026-12-08', daysUntil: 5 }, { dueOn: '2026-12-02', daysUntil: -1 }]), '2026-12-03')
+  assert.equal(todayOf([]), null)
+  assert.equal(shiftDay('2026-12-31', 1), '2027-01-01')
+  assert.equal(shiftDay('2026-03-01', -1), '2026-02-28')
+  assert.equal(shiftDay('2026-03-28', 2), '2026-03-30')
+  assert.equal(formatDueOn('2026-12-07', 'weekday'), 'lundi 7')
 })

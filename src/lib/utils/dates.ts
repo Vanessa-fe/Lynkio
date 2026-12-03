@@ -32,9 +32,3 @@ export function formatDate(value: Date | string, pattern: string): string {
   return format(inAppTimeZone(new Date(value)), pattern, { locale: fr })
 }
 
-/**
- * Même jour calendaire à Paris
- */
-export function isSameParisDay(a: Date | string, b: Date | string): boolean {
-  return formatDate(a, 'yyyy-MM-dd') === formatDate(b, 'yyyy-MM-dd')
-}

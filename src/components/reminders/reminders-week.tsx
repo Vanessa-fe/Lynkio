@@ -2,34 +2,31 @@ import { CalendarDays } from 'lucide-react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { cn } from '@/lib/utils'
 import { formatDate } from '@/lib/utils/dates'
-import type { ReminderWithRelations } from '@/types'
+import {
+  formatDueOn,
+  shiftDay,
+  todayOf,
+  type OpenReminder,
+} from '../../../supabase/functions/_shared/open-reminders'
 
-const DAY_MS = 24 * 60 * 60 * 1000
 const MAX_DOTS = 4
 
-/** Jour calendaire (heure de Paris) d'une relance, pour les regrouper */
-export function reminderDayKey(value: Date | string): string {
-  return formatDate(value, 'yyyy-MM-dd')
-}
-
 /**
- * Les 7 prochains jours d'un coup d'œil : un point par relance à faire,
- * et les relances en retard en tête
+ * Les 7 prochains jours d'un coup d'œil : un point par relance à faire, et les relances en retard en tête.
+ * Chaque relance est placée selon ses jours restants, comptés par la base dans le fuseau du compte ; les jours
+ * affichés partent de l'aujourd'hui de la base (sans relance : celui de l'affichage).
  */
-export function RemindersWeek({ reminders, now }: { reminders: ReminderWithRelations[]; now: Date }) {
-  const pending = reminders.filter((reminder) => !reminder.completed_at)
-  const todayKey = reminderDayKey(now)
-  const byDay = new Map<string, ReminderWithRelations[]>()
-  for (const reminder of pending) {
-    const key = reminderDayKey(reminder.due_at)
-    byDay.set(key, [...(byDay.get(key) ?? []), reminder])
-  }
-  const overdue = pending.filter((reminder) => reminderDayKey(reminder.due_at) < todayKey).length
+export function RemindersWeek({ reminders, now }: { reminders: OpenReminder[]; now: Date }) {
+  const today = todayOf(reminders) ?? formatDate(now, 'yyyy-MM-dd')
+  const overdue = reminders.filter((reminder) => reminder.isOverdue).length
 
   const days = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(now.getTime() + index * DAY_MS)
-    const key = reminderDayKey(date)
-    return { key, label: formatDate(date, 'EEEE d'), items: byDay.get(key) ?? [] }
+    const key = shiftDay(today, index)
+    return {
+      key,
+      label: formatDueOn(key, 'weekday'),
+      items: reminders.filter((reminder) => reminder.daysUntil === index),
+    }
   })
 
   return (

@@ -1,8 +1,10 @@
 import { createClient } from '@/lib/supabase/server'
-import type { PipelineRun, PipelineStage, PipelineStageKind, ReminderWithRelations } from '@/types'
+import type { PipelineRun, PipelineStage, PipelineStageKind } from '@/types'
 import { getAuthUser } from '@/lib/supabase/auth'
 import { getCurrentPlan } from '@/lib/queries/billing'
 import { getNextScheduledRun, getWeeklyRunAvailableAt } from '@/lib/queries/prospection'
+import { countOpenReminders, getOpenReminders } from '@/lib/queries/reminders'
+import type { OpenReminder } from '../../../supabase/functions/_shared/open-reminders'
 
 export type DashboardOpportunity = {
   id: string
@@ -22,13 +24,16 @@ export type DashboardData = {
     addedByAiThisWeek: number
     // Découvertes de la semaine encore à examiner (ni en démarche, ni écartées)
     newDiscoveriesThisWeek: number
+    // Relances du jour ou en retard, et parmi elles celles en retard (prévues un jour précédent)
+    dueReminders: number
     overdueReminders: number
     won: number
     lost: number
     // Gagnées / (gagnées + perdues), null tant qu'aucune n'est tranchée
     successRate: number | null
   }
-  todayReminders: ReminderWithRelations[]
+  // Les 20 premières relances du jour ou en retard
+  todayReminders: OpenReminder[]
   opportunities: DashboardOpportunity[]
   // amount : somme des montants estimés (€ HT) des entreprises de l'étape
   pipeline: { stage: Pick<PipelineStage, 'id' | 'name' | 'color' | 'kind'> | null; count: number; amount: number }[]
@@ -51,24 +56,20 @@ export async function getDashboardData(): Promise<DashboardData | null> {
     return null
   }
 
-  const endOfToday = new Date()
-  endOfToday.setHours(23, 59, 59, 999)
+  // Relances du jour ou en retard : comptées par la base, dans le fuseau du compte (vue reminders_open)
+  const remindersPromise = Promise.all([
+    getOpenReminders({ dueOnly: true, limit: 20 }),
+    countOpenReminders('due'),
+    countOpenReminders('overdue'),
+  ])
 
-  const [companiesResult, stagesResult, remindersResult, runResult, unidentifiedResult, settingsResult] =
+  const [companiesResult, stagesResult, runResult, unidentifiedResult, settingsResult] =
     await Promise.all([
       supabase
         .from('companies')
         .select('id, name, score, stage_id, origin, discovered_by, engaged_at, city, sector, created_at, last_interaction_at, estimated_amount')
         .eq('user_id', user.id),
       supabase.from('pipeline_stages').select('id, name, color, kind').eq('user_id', user.id).order('order'),
-      supabase
-        .from('reminders')
-        .select('*, company:companies(id, name)')
-        .eq('user_id', user.id)
-        .is('completed_at', null)
-        .lte('due_at', endOfToday.toISOString())
-        .order('due_at', { ascending: true })
-        .limit(20),
       supabase
         .from('pipeline_runs')
         .select('*')
@@ -97,8 +98,7 @@ export async function getDashboardData(): Promise<DashboardData | null> {
   const addedThisWeek = companies.filter((company) => new Date(company.created_at).getTime() >= weekAgo)
   const won = companies.filter((company) => kindOf(company.stage_id) === 'won').length
   const lost = companies.filter((company) => kindOf(company.stage_id) === 'lost').length
-  const now = Date.now()
-  const reminders = remindersResult.data ?? []
+  const [todayReminders, dueReminders, overdueReminders] = await remindersPromise
 
   // Offre Essentiel : la prochaine recherche automatique peut être sautée (deux par semaine)
   const nextRunAt = await getNextScheduledRun(
@@ -158,12 +158,13 @@ export async function getDashboardData(): Promise<DashboardData | null> {
       newDiscoveriesThisWeek: addedThisWeek.filter(
         (company) => !company.engaged_at && kindOf(company.stage_id) !== 'excluded'
       ).length,
-      overdueReminders: reminders.filter((reminder) => new Date(reminder.due_at).getTime() < now).length,
+      dueReminders,
+      overdueReminders,
       won,
       lost,
       successRate: won + lost > 0 ? Math.round((won / (won + lost)) * 100) : null,
     },
-    todayReminders: reminders as ReminderWithRelations[],
+    todayReminders,
     opportunities: candidates.map((company) => ({
       id: company.id,
       name: company.name,

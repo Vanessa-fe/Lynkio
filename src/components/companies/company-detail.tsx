@@ -63,6 +63,7 @@ import { CollapsibleCard } from '@/components/ui/collapsible-card'
 import type { CompanyStageEvent } from '@/lib/queries/companies'
 import type { StrategyOverview } from '@/lib/queries/strategies'
 import { CompanyNextStep } from './company-next-step'
+import type { OpenReminder } from '../../../supabase/functions/_shared/open-reminders'
 import { CompanySegmentSelect } from './company-segment'
 import { AttachToCompanyDialog } from '@/components/people/attach-to-company-dialog'
 import type { OrganizationOption, PersonRow } from '@/lib/queries/people'
@@ -95,7 +96,8 @@ interface CompanyDetailProps {
   // Relances (lot 1.8c) : rang de chaque envoi resté sans réponse, par identifiant d'échange
   followUps: Record<string, number>
   qualification: CompanyQualification | null
-  reminders: ReminderWithRelations[]
+  // Relances de la fiche : à faire (vue reminders_open) et historique
+  reminders: { open: OpenReminder[]; completed: ReminderWithRelations[] }
   // Tarif journalier du client idéal : sert à juger le budget de l'entreprise
   dayRate: number | null
   // Présentation remplie : Sophie peut personnaliser les messages qu'elle prépare
@@ -536,7 +538,12 @@ export function CompanyDetail({
               <CardTitle>Relances</CardTitle>
             </CardHeader>
             <CardContent>
-              <RemindersList reminders={reminders} totalCount={reminders.length} companyId={company.id} />
+              <RemindersList
+                open={reminders.open}
+                completed={reminders.completed}
+                totalCount={reminders.open.length}
+                companyId={company.id}
+              />
             </CardContent>
           </Card>
 

@@ -38,10 +38,3 @@ export const updateReminderSchema = baseReminderSchema.partial()
 
 export type CreateReminderInput = z.infer<typeof createReminderSchema>
 export type UpdateReminderInput = z.infer<typeof updateReminderSchema>
-
-// Ancienne règle « en retard à l'heure près », encore lue par la liste des relances. Supprimée quand la liste
-// lira la vue reminders_open (« en retard » = prévue un jour précédent, supabase/functions/_shared/open-reminders.ts)
-export function isReminderOverdue(dueAt: Date, completedAt?: Date | null): boolean {
-  if (completedAt) return false
-  return new Date(dueAt) < new Date()
-}

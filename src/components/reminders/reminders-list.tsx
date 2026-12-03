@@ -21,17 +21,68 @@ import {
   reminderPriorities,
   reminderPriorityLabels,
   reminderPriorityBadgeVariants,
-  isReminderOverdue,
+  type ReminderPriority,
 } from '@/lib/validations/reminder'
-import { reminderDayKey } from './reminders-week'
+import { reminderTone, type OpenReminder } from '../../../supabase/functions/_shared/open-reminders'
 import { ArrowRight, Clock, Building2, Trash2, AlertCircle } from 'lucide-react'
 import { ReminderFormDialog } from './reminder-form-dialog'
 import { formatDate } from '@/lib/utils/dates'
 import { confirmAction } from '@/components/ui/confirm-dialog'
 import { VIA_ASSISTANT } from '@/lib/constants/companies'
 
+type ReminderGroup = 'today' | 'overdue' | 'upcoming' | 'completed'
+
+// Une relance telle que la liste l'affiche : à faire (classée par la base, vue reminders_open) ou terminée
+type ReminderCard = {
+  id: string
+  title: string
+  priority: ReminderPriority
+  dueAt: string
+  companyId: string | null
+  companyName: string | null
+  createdVia: string
+  completedAt: string | null
+  group: ReminderGroup
+  // Prévue un jour précédent (jamais pour une relance terminée)
+  overdue: boolean
+}
+
+function openCard(reminder: OpenReminder): ReminderCard {
+  const tone = reminderTone(reminder.daysUntil)
+  return {
+    id: reminder.id,
+    title: reminder.title,
+    priority: reminder.priority,
+    dueAt: reminder.dueAt,
+    companyId: reminder.companyId,
+    companyName: reminder.companyName,
+    createdVia: reminder.createdVia,
+    completedAt: null,
+    group: tone === 'overdue' ? 'overdue' : tone === 'today' ? 'today' : 'upcoming',
+    overdue: reminder.isOverdue,
+  }
+}
+
+function completedCard(reminder: ReminderWithRelations): ReminderCard {
+  return {
+    id: reminder.id,
+    title: reminder.title,
+    priority: reminder.priority ?? 'medium',
+    dueAt: reminder.due_at,
+    companyId: reminder.company?.id ?? null,
+    companyName: reminder.company?.name ?? null,
+    createdVia: reminder.created_via,
+    completedAt: reminder.completed_at,
+    group: 'completed',
+    overdue: false,
+  }
+}
+
 interface RemindersListProps {
-  reminders: ReminderWithRelations[]
+  // À faire : lues dans la vue reminders_open (getOpenReminders)
+  open: OpenReminder[]
+  // Historique
+  completed: ReminderWithRelations[]
   totalCount: number
   companyId?: string
   // Entreprises proposées à la création d'une relance (page Relances)
@@ -41,7 +92,8 @@ interface RemindersListProps {
 }
 
 export function RemindersList({
-  reminders,
+  open,
+  completed,
   totalCount,
   companyId,
   companies,
@@ -95,33 +147,23 @@ export function RemindersList({
   }
 
   // Filtrer les relances
-  const filteredReminders = reminders.filter((reminder) => {
-    if (statusFilter === 'pending' && reminder.completed_at) return false
-    if (statusFilter === 'completed' && !reminder.completed_at) return false
-    if (priorityFilter !== 'all' && reminder.priority !== priorityFilter) return false
-    return true
-  })
+  const cards = [
+    ...(statusFilter === 'completed' ? [] : open.map(openCard)),
+    ...(statusFilter === 'pending' ? [] : completed.map(completedCard)),
+  ]
+  const filteredReminders = cards.filter((card) => priorityFilter === 'all' || card.priority === priorityFilter)
 
-  // Grouper par jour calendaire, heure de Paris (lot 1.10) : aujourd'hui d'abord, puis en retard, à venir,
+  // Grouper par jour, compté par la base dans le fuseau du compte : aujourd'hui d'abord, puis en retard, à venir,
   // et les relances terminées gardées en dernier
-  const todayKey = reminderDayKey(new Date())
   const groupedReminders = filteredReminders.reduce(
-    (groups, reminder) => {
-      const dayKey = reminderDayKey(reminder.due_at)
-      const group = reminder.completed_at
-        ? 'completed'
-        : dayKey === todayKey
-          ? 'today'
-          : dayKey < todayKey
-            ? 'overdue'
-            : 'upcoming'
-      ;(groups[group] ??= []).push(reminder)
+    (groups, card) => {
+      ;(groups[card.group] ??= []).push(card)
       return groups
     },
-    {} as Record<string, ReminderWithRelations[]>
+    {} as Partial<Record<ReminderGroup, ReminderCard[]>>
   )
   // Terminées : les plus récentes d'abord
-  groupedReminders.completed?.sort((a, b) => (b.completed_at ?? '').localeCompare(a.completed_at ?? ''))
+  groupedReminders.completed?.sort((a, b) => (b.completedAt ?? '').localeCompare(a.completedAt ?? ''))
 
   const urgencyLabels = {
     today: 'Aujourd’hui',
@@ -130,7 +172,7 @@ export function RemindersList({
     completed: 'Terminées',
   }
 
-  const urgencyOrder = ['today', 'overdue', 'upcoming', 'completed']
+  const urgencyOrder: ReminderGroup[] = ['today', 'overdue', 'upcoming', 'completed']
 
   return (
     <div className="space-y-6">
@@ -193,15 +235,15 @@ export function RemindersList({
               <div key={urgency}>
                 <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
                   {urgency === 'overdue' && <AlertCircle className="w-5 h-5 text-red-500" />}
-                  {urgencyLabels[urgency as keyof typeof urgencyLabels]}
+                  {urgencyLabels[urgency]}
                   <Badge variant="outline">{urgencyReminders.length}</Badge>
                 </h3>
 
                 <div className="grid grid-cols-1 gap-3">
                   {urgencyReminders.map((reminder) => {
-                    const dueDate = new Date(reminder.due_at)
-                    const isOverdue = isReminderOverdue(dueDate, reminder.completed_at ? new Date(reminder.completed_at) : null)
-                    const isCompleted = !!reminder.completed_at
+                    const dueDate = new Date(reminder.dueAt)
+                    const isOverdue = reminder.overdue
+                    const isCompleted = !!reminder.completedAt
 
                     return (
                       <Card
@@ -228,14 +270,12 @@ export function RemindersList({
                                 >
                                   {reminder.title}
                                 </h4>
-                                {reminder.created_via === 'mcp' && (
+                                {reminder.createdVia === 'mcp' && (
                                   <p className="text-xs text-muted-foreground">Programmée {VIA_ASSISTANT}</p>
                                 )}
                               </div>
-                              <Badge
-                                variant={reminderPriorityBadgeVariants[reminder.priority ?? 'medium']}
-                              >
-                                {reminderPriorityLabels[reminder.priority ?? 'medium']}
+                              <Badge variant={reminderPriorityBadgeVariants[reminder.priority]}>
+                                {reminderPriorityLabels[reminder.priority]}
                               </Badge>
                             </div>
 
@@ -248,23 +288,23 @@ export function RemindersList({
                                 </span>
                               </div>
 
-                              {reminder.company && !companyId && (
+                              {reminder.companyId && !companyId && (
                                 <div className="flex items-center gap-2">
                                   <Building2 className="w-4 h-4" />
                                   <Link
-                                    href={`/companies/${reminder.company.id}`}
+                                    href={`/companies/${reminder.companyId}`}
                                     className="hover:underline"
                                   >
-                                    {reminder.company.name}
+                                    {reminder.companyName}
                                   </Link>
                                 </div>
                               )}
 
-                              {isCompleted && reminder.completed_at && (
+                              {isCompleted && reminder.completedAt && (
                                 <div className="flex items-center gap-2 text-green-600">
                                   <span>
                                     Terminé le{' '}
-                                    {formatDate(new Date(reminder.completed_at), 'dd MMMM yyyy')}
+                                    {formatDate(new Date(reminder.completedAt), 'dd MMMM yyyy')}
                                   </span>
                                 </div>
                               )}
@@ -273,9 +313,9 @@ export function RemindersList({
                             {/* Actions */}
                             <div className="flex gap-2 mt-3">
                               {/* Depuis la page Relances : aller préparer le message sur la fiche */}
-                              {reminder.company && !companyId && !isCompleted && (
+                              {reminder.companyId && !companyId && !isCompleted && (
                                 <Button variant="outline" size="sm" asChild className="group">
-                                  <Link href={`/companies/${reminder.company.id}`}>
+                                  <Link href={`/companies/${reminder.companyId}`}>
                                     Préparer
                                     <ArrowRight className="w-4 h-4 ml-2 transition-transform group-hover:translate-x-0.5" />
                                   </Link>
