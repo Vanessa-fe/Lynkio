@@ -23,6 +23,15 @@ export type ServiceContext = {
   via: Channel
 }
 
+/**
+ * Provenance d'une fiche ou d'une personne ajoutée à la demande de l'utilisatrice : dans l'app (« manual ») ou
+ * par son assistant IA (« mcp », badge « via un assistant IA »). Seul endroit de cette règle ; les échanges et
+ * les relances, eux, gardent la porte d'entrée telle quelle (created_via).
+ */
+export function manualOrigin(via: Channel): 'manual' | 'mcp' {
+  return via === 'mcp' ? 'mcp' : 'manual'
+}
+
 /** Ce dont a besoin une lecture : le client et l'utilisatrice, pas la porte d'entrée */
 export type ReadContext = Pick<ServiceContext, 'supabase' | 'userId'>
 

@@ -128,7 +128,7 @@ export async function companyFacts(supabase: SupabaseClient, companyId: string):
     `Activité : ${company.sector ?? 'inconnue'} · Ville : ${company.city ?? 'inconnue'}${company.postal_code ? ` (${company.postal_code})` : ''}`,
     `Taille : ${company.size_category ? (SIZE_LABELS[company.size_category] ?? company.size_category) : 'inconnue'} · Création : ${day(company.founded_on)}`,
     company.revenue && company.finances_year ? `Chiffre d’affaires publié : ${company.revenue} € (comptes ${company.finances_year})` : 'Chiffre d’affaires : non publié',
-    `Provenance : ${company.discovered_by ? DISCOVERY_LABELS[company.discovered_by] : company.origin === 'manual' ? 'ajoutée à la main' : company.origin === 'import' ? 'import CSV' : 'non enregistrée'}`,
+    `Provenance : ${company.discovered_by ? DISCOVERY_LABELS[company.discovered_by] : company.origin === 'manual' ? 'ajoutée à la main' : company.origin === 'mcp' ? 'ajoutée par l’utilisatrice via un assistant IA' : company.origin === 'import' ? 'import CSV' : 'non enregistrée'}`,
     `Suivi commercial : ${company.engaged_at ? `en démarche depuis le ${day(company.engaged_at)}` : 'découverte, pas encore en démarche'}`,
     `Étape : ${stage ? describeStage(stage, (stages ?? []) as MeaningStage[]).summary : 'sans étape'}`,
     `Prochaine action : ${company.next_action ?? 'à définir'} · Montant estimé : ${company.estimated_amount != null ? `${company.estimated_amount} € HT` : 'non estimé'}`,

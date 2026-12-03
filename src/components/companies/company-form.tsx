@@ -87,6 +87,7 @@ export function CompanyForm({ company, stages, sources }: CompanyFormProps) {
           postalCode: company.postal_code ?? '',
           stageId: company.stage_id,
           sourceId: company.source_id,
+          sourceUrl: company.source_url ?? '',
           notes: company.notes ?? '',
           estimatedAmount: company.estimated_amount ?? '',
           nextAction: company.next_action ?? '',
@@ -479,6 +480,19 @@ export function CompanyForm({ company, stages, sources }: CompanyFormProps) {
                   )}
                 />
               </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="sourceUrl">Lien de l’annonce</Label>
+              <Input
+                id="sourceUrl"
+                type="text"
+                inputMode="url"
+                placeholder="https://… (offre, appel d’offres, post repéré)"
+                disabled={isLoading}
+                {...register('sourceUrl')}
+              />
+              {errors.sourceUrl && <p className="text-sm text-destructive">{errors.sourceUrl.message}</p>}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-[200px_1fr] gap-4">

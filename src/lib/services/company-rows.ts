@@ -31,6 +31,7 @@ export function companyColumns(fields: Partial<ValidCompany>, now: Date): Compan
   if (fields.postalCode !== undefined) columns.postal_code = fields.postalCode
   if (fields.stageId !== undefined) columns.stage_id = fields.stageId
   if (fields.sourceId !== undefined) columns.source_id = fields.sourceId
+  if (fields.sourceUrl !== undefined) columns.source_url = fields.sourceUrl
   if (fields.notes !== undefined) columns.notes = fields.notes
   if (fields.estimatedAmount !== undefined) columns.estimated_amount = fields.estimatedAmount
   if (fields.nextAction !== undefined) columns.next_action = fields.nextAction
@@ -42,7 +43,8 @@ export function companyColumns(fields: Partial<ValidCompany>, now: Date): Compan
 }
 
 /**
- * Fiche ajoutée à la main (formulaire, offre France Travail identifiée).
+ * Fiche ajoutée à la main (formulaire, offre France Travail identifiée) ou par l'assistant de l'utilisatrice.
+ * - Provenance « manual » ou « mcp », décidée par le service (manualOrigin).
  * - Sans étape choisie : l'étape par défaut, décidée par le service.
  * - En démarche tout de suite, sauf « Commencer à prospecter » décoché (lot 1.8b).
  * - Pas de date d'analyse sans technologies.
@@ -50,13 +52,13 @@ export function companyColumns(fields: Partial<ValidCompany>, now: Date): Compan
  */
 export function newCompanyRow(
   company: ValidCompany,
-  context: { stageId: string | null; official: OfficialData | null; now: Date }
+  context: { origin: 'manual' | 'mcp'; stageId: string | null; official: OfficialData | null; now: Date }
 ) {
   const { official, now } = context
   return {
     ...companyColumns(company, now),
     name: company.name,
-    origin: 'manual',
+    origin: context.origin,
     stage_id: context.stageId,
     engaged_at: company.startProspecting === false ? null : now.toISOString(),
     stack_detected_at: company.detectedStack?.length ? now.toISOString() : null,

@@ -54,6 +54,7 @@ export async function logInteraction(ctx: ServiceContext, input: LogInteractionD
     .insert({
       user_id: ctx.userId,
       company_id: interaction.companyId,
+      created_via: ctx.via,
       contact_id: interaction.contactId ?? null,
       type: interaction.type,
       status: interaction.status,
@@ -97,6 +98,7 @@ export async function logContactExchange(
       user_id: ctx.userId,
       company_id: contact.company_id,
       contact_id: contactId,
+      created_via: ctx.via,
       type: exchange.type,
       direction: exchange.direction,
       status: 'done',

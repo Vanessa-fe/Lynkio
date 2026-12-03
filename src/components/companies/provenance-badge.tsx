@@ -1,5 +1,6 @@
 import { Bot, Landmark, Lightbulb, User } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { VIA_ASSISTANT } from '@/lib/constants/companies'
 
 /**
  * D'où vient une information (décision du 17/11/2026) : sources officielles, analyse par l'IA de
@@ -74,6 +75,8 @@ export function companyProvenance(company: { origin: string; discovered_by: stri
   }
   if (company.origin === 'import') return { kind: 'user', detail: 'import CSV' }
   if (company.origin === 'manual') return { kind: 'user', detail: null }
+  // Ajoutée à sa demande par son assistant IA : c'est bien elle qui l'a ajoutée
+  if (company.origin === 'mcp') return { kind: 'user', detail: VIA_ASSISTANT }
   // Source non enregistrée : on ne suppose rien, aucun badge
   return null
 }

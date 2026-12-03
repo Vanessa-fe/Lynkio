@@ -8,6 +8,7 @@ import type { StrategyOverview } from '@/lib/queries/strategies'
 import type { Company, CompanyQualification } from '@/types'
 import { ScoreDetails } from './company-score-card'
 import { registrationUrl } from '@/lib/countries'
+import { VIA_ASSISTANT } from '@/lib/constants/companies'
 
 const SIZE_LABELS: Record<string, string> = {
   solo: 'indépendant, sans salarié',
@@ -123,6 +124,8 @@ export function CompanyWhyCard({
             'Trouvée par une recherche que vous avez supprimée depuis.'
           ) : company.origin === 'manual' ? (
             'Ajoutée par vous.'
+          ) : company.origin === 'mcp' ? (
+            `Ajoutée par vous, ${VIA_ASSISTANT}.`
           ) : company.origin === 'import' ? (
             'Ajoutée par un import.'
           ) : (

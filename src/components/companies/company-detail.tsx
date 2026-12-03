@@ -16,6 +16,7 @@ import {
   FileText,
   Globe,
   Hash,
+  Link2,
   Loader2,
   MapPin,
   MessageSquare,
@@ -51,7 +52,7 @@ import type {
   ReminderWithRelations,
 } from '@/types'
 import { confirmAction } from '@/components/ui/confirm-dialog'
-import { DELETE_COMPANY_WARNING } from '@/lib/constants/companies'
+import { DELETE_COMPANY_WARNING, VIA_ASSISTANT } from '@/lib/constants/companies'
 import { CompanyStageSelect, DiscoveryStageSelect } from './company-stage-select'
 import { CompanyContacts, type ContactsWhatsapp } from './company-contacts'
 import type { WhatsappUsage } from '@/lib/whatsapp'
@@ -456,6 +457,19 @@ export function CompanyDetail({
                       {company.source.name}
                     </InfoItem>
                   )}
+                  {company.source_url && (
+                    <InfoItem icon={<Link2 className="w-5 h-5" />} label="Annonce">
+                      <a
+                        href={company.source_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="font-medium hover:underline inline-flex items-center gap-1"
+                      >
+                        Voir l’annonce
+                        <ExternalLink className="w-3 h-3" />
+                      </a>
+                    </InfoItem>
+                  )}
                   {company.legal_form && (
                     <InfoItem icon={<Building2 className="w-5 h-5" />} label="Forme juridique">
                       {company.legal_form}
@@ -483,6 +497,7 @@ export function CompanyDetail({
                     Ajoutée le {formatDate(new Date(company.created_at), 'dd MMMM yyyy')}
                     {company.origin === 'detector' && ' par Sophie'}
                     {company.origin === 'import' && ' par import'}
+                    {company.origin === 'mcp' && ` ${VIA_ASSISTANT}`}
                   </span>
                   <span className="flex items-center gap-2">
                     <MessageSquare className="w-4 h-4" />

@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import { parsePhoneNumberFromString } from 'libphonenumber-js'
 import { DEFAULT_COUNTRY, normalizeRegistrationId } from '@/lib/countries'
+import { normalizeSourceUrl } from '@/lib/source-url'
 import type {
   CompanyInteractionStatus,
   CompanyInteractionType,
@@ -36,6 +37,20 @@ const optionalUrl = (message: string) =>
     (value) => !value || /^(https?:\/\/)?[^\s/$.?#]+\.[^\s]+$/i.test(value),
     'L\'adresse n\'est pas valide'
   )
+
+// Lien de l'annonce (companies.source_url) : https:// ajouté si absent, autres protocoles refusés (source-url.ts)
+const optionalSourceUrl = z
+  .string()
+  .optional()
+  .nullable()
+  .transform((value, ctx) => {
+    const url = normalizeSourceUrl(value)
+    if ('error' in url) {
+      ctx.addIssue({ code: 'custom', message: url.error })
+      return z.NEVER
+    }
+    return url.value
+  })
 
 export const MAX_ESTIMATED_AMOUNT = 10_000_000
 
@@ -95,6 +110,8 @@ export function companySchemaFor(country: string | null | undefined) {
     postalCode: optionalText(10, 'Le code postal est trop long'),
     stageId: z.string().uuid('L\'étape n\'est pas valide').optional().nullable(),
     sourceId: z.string().uuid('La source n\'est pas valide').optional().nullable(),
+    // Lien de l'annonce ou de la page où l'entreprise a été repérée (« Voir l'annonce » sur la fiche)
+    sourceUrl: optionalSourceUrl,
     notes: optionalText(5000, 'Les notes sont trop longues'),
     estimatedAmount: optionalAmount,
     nextAction: optionalText(300, 'La prochaine action est trop longue'),
@@ -203,6 +220,10 @@ export const personSchema = z
     // linkedin : pré-remplie depuis un profil LinkedIn (bouton « + Filonea ») ;
     // linkedin_post : auteur d'un post « je cherche un freelance » trouvé par Sophie
     origin: z.enum(['manual', 'linkedin', 'linkedin_post']).default('manual'),
+    // Fiche créée avec la personne : sa source, retrouvée par son nom parmi celles de l'utilisatrice (jamais
+    // créée), et le lien de l'annonce. Ignorés si la personne rejoint une fiche existante.
+    sourceName: optionalText(100, 'Le nom de la source est trop long'),
+    sourceUrl: optionalSourceUrl,
   })
   .refine((data) => data.firstName || data.lastName, {
     message: 'Renseignez au moins le prénom ou le nom',

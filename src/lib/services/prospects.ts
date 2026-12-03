@@ -6,7 +6,8 @@ import { matchCompany } from './companies'
 import { contactPhone, findContactByEmail, findContactByLinkedin } from './contacts'
 import { defaultStageId } from './pipeline'
 import { newProspectCompany, newProspectContact } from './prospect-rows'
-import { fail, ok, validate, type ReadContext, type Result, type ServiceContext } from './types'
+import { LINKEDIN_SOURCE, sourceIdByName } from './sources'
+import { fail, manualOrigin, ok, validate, type ReadContext, type Result, type ServiceContext } from './types'
 
 // Prospects : ajouter une personne (seule, dans une entreprise suivie, ou dans une entreprise créée ici), et
 // rattacher une personne seule à une entreprise. Appelé par les écrans (src/lib/actions/people.ts) et demain
@@ -27,18 +28,17 @@ export type CreatedProspect = {
   companyCreated: boolean
   // …choisie par la personne qui ajoute (null), ou reconnue par la règle unique des doublons
   matchedBy: MatchedBy | null
+  // Source demandée par son nom (sourceName) : retrouvée ou non ; null si aucune demandée ou fiche existante
+  sourceMatched: boolean | null
 }
 
-/** Source « LinkedIn » de l'utilisatrice, si elle en a une (fiche venue de LinkedIn) */
-async function linkedinSourceId({ supabase, userId }: ReadContext): Promise<string | null> {
-  const { data } = await supabase
-    .from('lead_sources')
-    .select('id')
-    .eq('user_id', userId)
-    .ilike('name', 'linkedin')
-    .limit(1)
-    .maybeSingle()
-  return data?.id ?? null
+/**
+ * Source d'une fiche créée avec la personne : celle nommée (assistant IA), sinon « LinkedIn » pour un profil
+ * ou un post LinkedIn. Jamais créée : un nom inconnu laisse la fiche sans source.
+ */
+async function newCompanySourceId(ctx: ReadContext, person: z.output<typeof personSchema>): Promise<string | null> {
+  if (person.sourceName) return sourceIdByName(ctx, person.sourceName)
+  return person.origin === 'manual' ? null : sourceIdByName(ctx, LINKEDIN_SOURCE)
 }
 
 /** Organisation de l'utilisatrice (pas une fiche de personne seule) */
@@ -85,14 +85,18 @@ export async function createProspect(ctx: ServiceContext, input: CreateProspectD
   if (!phone.ok) return phone
 
   // 4. Une seule écriture : la fiche (si besoin) et la personne, tout ou rien
+  const origin = manualOrigin(ctx.via)
+  const sourceId = companyId ? null : await newCompanySourceId(ctx, person)
   const newCompany = companyId
     ? null
     : newProspectCompany(person, {
+        origin,
         stageId: person.stageId ?? (await defaultStageId(ctx)),
-        sourceId: person.origin === 'manual' ? null : await linkedinSourceId(ctx),
+        sourceId,
         now: new Date(),
       })
   const contact = newProspectContact(person, {
+    origin,
     phone: phone.data,
     linkedinUrl: normalizeLinkedinProfileUrl(person.linkedinUrl) ?? person.linkedinUrl ?? null,
   })
@@ -108,7 +112,13 @@ export async function createProspect(ctx: ServiceContext, input: CreateProspectD
     return fail('failed', 'Impossible d\'ajouter la personne')
   }
 
-  return ok({ companyId: data.company_id, contactId: data.contact_id, companyCreated: data.company_created, matchedBy })
+  return ok({
+    companyId: data.company_id,
+    contactId: data.contact_id,
+    companyCreated: data.company_created,
+    matchedBy,
+    sourceMatched: data.company_created && person.sourceName ? sourceId !== null : null,
+  })
 }
 
 /**
@@ -133,7 +143,7 @@ export async function attachIndividual(
     if (!companyId) {
       const { data, error } = await ctx.supabase.rpc('attach_individual_to_new_company', {
         p_individual_id: individualId,
-        p_new_company: { name, origin: 'manual', stage_id: await defaultStageId(ctx) },
+        p_new_company: { name, origin: manualOrigin(ctx.via), stage_id: await defaultStageId(ctx) },
       })
       if (error || !data) return attachError(error)
       return ok({ companyId: data })

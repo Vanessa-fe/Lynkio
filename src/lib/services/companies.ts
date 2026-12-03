@@ -19,7 +19,7 @@ import {
 } from '../../../supabase/functions/_shared/company-match'
 import { companyColumns, directorContacts, newCompanyRow } from './company-rows'
 import { defaultStageId } from './pipeline'
-import { fail, ok, validate, type ReadContext, type Result, type ServiceContext } from './types'
+import { fail, manualOrigin, ok, validate, type ReadContext, type Result, type ServiceContext } from './types'
 
 // Entreprises : la règle unique des doublons (matchCompanies…, utilisée aussi par l'ajout d'une personne),
 // puis l'ajout et la modification d'une fiche. Appelé par les écrans (src/lib/actions/companies.ts), dont
@@ -139,6 +139,7 @@ export async function createCompany(ctx: ServiceContext, input: CreateCompanyInp
   const official = registry && !blockedReason(registry) ? registry : null
 
   const row = newCompanyRow(company, {
+    origin: manualOrigin(ctx.via),
     stageId: company.stageId ?? (await defaultStageId(ctx)),
     official,
     now: new Date(),

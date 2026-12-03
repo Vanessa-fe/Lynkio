@@ -3,7 +3,7 @@
 // Lancer : node --experimental-strip-types --test src/lib/__checks__/service-result.check.ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { fail, ok } from '../services/types.ts'
+import { fail, manualOrigin, ok } from '../services/types.ts'
 import { actionError, toActionResult } from '../actions/result.ts'
 
 test('ok : réussite, avec ou sans données', () => {
@@ -48,4 +48,9 @@ test('validate : données validées, ou message lisible du premier problème', a
     ok: false,
     error: { code: 'invalid', message: 'Le titre est requis' },
   })
+})
+
+test('provenance selon la porte d’entrée : « manual » dans l’app, « mcp » pour un assistant IA', () => {
+  assert.equal(manualOrigin('app'), 'manual')
+  assert.equal(manualOrigin('mcp'), 'mcp')
 })

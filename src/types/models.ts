@@ -58,7 +58,8 @@ export type LinkedinSequenceStatus =
   | 'stopped'
 // Post LinkedIn trouvé par l'extension : à traiter, écarté par Sophie, ignoré, ajouté à Filonea
 export type LinkedinPostStatus = 'new' | 'filtered' | 'dismissed' | 'added'
-export type CompanyOrigin = 'manual' | 'import' | 'detector'
+// mcp : ajoutée par l'assistant IA de l'utilisatrice (serveur MCP), migration 00104
+export type CompanyOrigin = 'manual' | 'import' | 'detector' | 'mcp'
 // organization : entreprise ; individual : personne seule (indépendant ou entreprise inconnue)
 export type CompanyKind = 'organization' | 'individual'
 // agency : agence, studio ; startup : startup, éditeur de logiciel ; smb : TPE/PME hors numérique

@@ -33,6 +33,7 @@ export async function createReminder(ctx: ServiceContext, input: CreateReminderD
       user_id: ctx.userId,
       company_id: companyId ?? null,
       title,
+      created_via: ctx.via,
       // La validation donne une date ; la base attend un horodatage ISO (c'était la raison des « as never »)
       due_at: dueAt.toISOString(),
       priority,
