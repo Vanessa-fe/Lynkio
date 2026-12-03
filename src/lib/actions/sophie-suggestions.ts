@@ -5,6 +5,8 @@ import { createClient } from '@/lib/supabase/server'
 import { getAuthUser } from '@/lib/supabase/auth'
 import { captureServerEvent } from '@/lib/posthog-server'
 import { buildSophieWelcome, NO_REPLY_DAYS, type SophieWelcome, type SuggestionFacts } from '@/lib/sophie-suggestions'
+import { getOpenReminders } from '@/lib/queries/reminders'
+import { dueDayPhrase } from '../../../supabase/functions/_shared/open-reminders'
 
 /**
  * Suggestions proactives de Sophie (phase 5) : lecture des données réelles, règles sans IA
@@ -16,16 +18,6 @@ const DAY_MS = 24 * 60 * 60 * 1000
 const NO_REPLY_WINDOW_DAYS = 45
 const SENT_TYPES = ['email', 'linkedin_message', 'whatsapp']
 
-/** Fin de la journée en cours, heure de Paris */
-function endOfParisDay(now: Date): Date {
-  const day = new Intl.DateTimeFormat('fr-CA', { timeZone: 'Europe/Paris' }).format(now)
-  const guess = new Date(`${day}T23:59:59Z`)
-  const parisHour = Number(
-    new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Paris', hour: '2-digit', hourCycle: 'h23' }).format(guess)
-  )
-  return new Date(guess.getTime() - ((parisHour - 23 + 24) % 24) * 60 * 60 * 1000)
-}
-
 /** null : suggestions désactivées dans les réglages */
 export async function loadSophieSuggestions(surface: 'panel' = 'panel'): Promise<SophieWelcome | null> {
   const user = await getAuthUser()
@@ -36,17 +28,11 @@ export async function loadSophieSuggestions(surface: 'panel' = 'panel'): Promise
   const { data: profile } = await supabase.from('user_profiles').select('sophie_suggestions').eq('id', user.id).maybeSingle()
   if (profile && profile.sophie_suggestions === false) return null
 
-  const [{ data: stages }, { data: reminders }, { data: dismissedRows }, { data: engaged }, { data: discoveries }] =
+  // Relances du jour ou en retard : classées par la base (vue reminders_open, fuseau du compte)
+  const [{ data: stages }, reminders, { data: dismissedRows }, { data: engaged }, { data: discoveries }] =
     await Promise.all([
       supabase.from('pipeline_stages').select('id, kind').eq('user_id', user.id),
-      supabase
-        .from('reminders')
-        .select('id, title, due_at, company_id, companies(name)')
-        .eq('user_id', user.id)
-        .is('completed_at', null)
-        .lte('due_at', endOfParisDay(now).toISOString())
-        .order('due_at', { ascending: true })
-        .limit(10),
+      getOpenReminders({ dueOnly: true, limit: 10 }),
       supabase.from('sophie_suggestion_states').select('key, until').eq('user_id', user.id),
       supabase
         .from('companies')
@@ -73,7 +59,7 @@ export async function loadSophieSuggestions(surface: 'panel' = 'panel'): Promise
   let unanswered: SuggestionFacts['unanswered'] = []
   let uncontactedDecisionMakers: SuggestionFacts['uncontactedDecisionMakers'] = []
   if (activeIds.length > 0) {
-    const [{ data: interactions }, { data: openReminders }, { data: contacts }] = await Promise.all([
+    const [{ data: interactions }, openReminders, { data: contacts }] = await Promise.all([
       supabase
         .from('company_interactions')
         .select('id, company_id, type, direction, occurred_at')
@@ -82,7 +68,7 @@ export async function loadSophieSuggestions(surface: 'panel' = 'panel'): Promise
         .in('company_id', activeIds)
         .order('occurred_at', { ascending: false })
         .limit(3000),
-      supabase.from('reminders').select('company_id').eq('user_id', user.id).is('completed_at', null).not('company_id', 'is', null),
+      getOpenReminders({ withCompanyOnly: true }),
       supabase
         .from('company_contacts')
         .select('id, company_id, first_name, last_name, role')
@@ -93,7 +79,7 @@ export async function loadSophieSuggestions(surface: 'panel' = 'panel'): Promise
         .limit(500),
     ])
 
-    const withReminder = new Set((openReminders ?? []).map((reminder) => reminder.company_id))
+    const withReminder = new Set(openReminders.map((reminder) => reminder.companyId))
     const latest = new Map<string, NonNullable<typeof interactions>[number]>()
     const contacted = new Set<string>()
     for (const interaction of interactions ?? []) {
@@ -139,12 +125,13 @@ export async function loadSophieSuggestions(surface: 'panel' = 'panel'): Promise
 
   const welcome = buildSophieWelcome(
     {
-      dueReminders: (reminders ?? []).map((reminder) => ({
+      dueReminders: reminders.map((reminder) => ({
         id: reminder.id,
         title: reminder.title,
-        dueAt: reminder.due_at,
-        companyId: reminder.company_id,
-        companyName: (reminder.companies as { name: string } | null)?.name ?? null,
+        companyId: reminder.companyId,
+        companyName: reminder.companyName,
+        isOverdue: reminder.isOverdue,
+        dueDay: dueDayPhrase(reminder),
       })),
       unanswered,
       uncontactedDecisionMakers,

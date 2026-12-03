@@ -16,6 +16,7 @@ import { generateJson, type AiAccess } from '../_shared/ai.ts'
 import { CHAT_MODELS, type ChatTurn } from '../_shared/chat.ts'
 import { SECTOR_GROUPS, sectorGroup, STRATEGY_SIZES, APPROACH_LABELS } from '../../../src/lib/constants/client-sectors.ts'
 import { companyFacts, pageLabel, type PageContext } from './context.ts'
+import { dueDayPhrase, OPEN_REMINDER_COLUMNS, toOpenReminders } from '../_shared/open-reminders.ts'
 
 export const TOOL_NAMES = [
   'pending_actions',
@@ -284,14 +285,13 @@ export async function runTool(options: {
 }
 
 async function pendingActions(supabase: SupabaseClient, userId: string): Promise<ToolResult> {
-  const inAWeek = new Date(Date.now() + 7 * 86_400_000).toISOString()
-  const [{ data: reminders }, { data: idle }] = await Promise.all([
+  const [{ data: reminderRows }, { data: idle }] = await Promise.all([
+    // En retard, du jour et des 7 prochains jours : jours comptés par la base, dans le fuseau du compte
     supabase
-      .from('reminders')
-      .select('title, due_at, company:companies(id, name, score)')
+      .from('reminders_open')
+      .select(OPEN_REMINDER_COLUMNS)
       .eq('user_id', userId)
-      .is('completed_at', null)
-      .lte('due_at', inAWeek)
+      .lte('days_until', 7)
       .order('due_at')
       .limit(15),
     supabase
@@ -303,28 +303,33 @@ async function pendingActions(supabase: SupabaseClient, userId: string): Promise
       .order('score', { ascending: false, nullsFirst: false })
       .limit(10),
   ])
-  const now = Date.now()
-  const reminderLines = (reminders ?? []).map((reminder) => {
-    const company = reminder.company as { name?: string } | null
-    const late = new Date(reminder.due_at).getTime() < now
-    return `- ${reminder.title}${company?.name ? ` (${company.name})` : ''} : ${late ? 'EN RETARD, prévue le' : 'prévue le'} ${day(reminder.due_at)}`
-  })
+  const reminders = toOpenReminders(reminderRows)
+  const reminderLines = reminders.map(
+    (reminder) =>
+      `- ${reminder.title}${reminder.companyName ? ` (${reminder.companyName})` : ''} : ${reminder.isOverdue ? 'EN RETARD, prévue' : 'prévue'} ${dueDayPhrase(reminder)}`
+  )
   const openIdle = (idle ?? []).filter((company) => (company.stage as { kind?: string } | null)?.kind === 'open').slice(0, 5)
   const idleLines = openIdle.map((company) => `- ${company.name} (étape ${(company.stage as { name?: string } | null)?.name ?? 'inconnue'}, score ${company.score ?? '?'}/100)`)
 
-  const items = (reminders ?? [])
-    .map((reminder) => {
-      const company = reminder.company as { id?: string; name?: string; score?: number | null } | null
-      return company?.id
-        ? {
-            id: company.id,
-            name: company.name ?? 'Entreprise',
-            detail: `${reminder.title} · ${new Date(reminder.due_at).getTime() < now ? 'en retard' : `le ${day(reminder.due_at)}`}`,
-            score: company.score ?? null,
-          }
-        : null
-    })
-    .filter((item): item is NonNullable<typeof item> => item !== null)
+  // Score des fiches concernées, pour la carte
+  const companyIds = [...new Set(reminders.flatMap((reminder) => (reminder.companyId ? [reminder.companyId] : [])))]
+  const { data: scored } = companyIds.length > 0
+    ? await supabase.from('companies').select('id, score').in('id', companyIds)
+    : { data: [] as { id: string; score: number | null }[] }
+  const scoreOf = new Map((scored ?? []).map((company: { id: string; score: number | null }) => [company.id, company.score]))
+  const items = reminders
+    .flatMap((reminder) =>
+      reminder.companyId
+        ? [
+            {
+              id: reminder.companyId,
+              name: reminder.companyName ?? 'Entreprise',
+              detail: `${reminder.title} · ${reminder.isOverdue ? 'en retard' : dueDayPhrase(reminder)}`,
+              score: scoreOf.get(reminder.companyId) ?? null,
+            },
+          ]
+        : []
+    )
     .slice(0, 6)
 
   return {
@@ -608,15 +613,15 @@ async function proposeAction(
       lines = [`Date : ${frenchDay(date)}`, ...(call.notes ? [`Notes : ${call.notes}`] : [])]
       // Envoi confirmé : la relance prévue du jour peut être cochée comme faite (décision : proposé, jamais d'office)
       if (direction === 'outgoing') {
-        const { data: due } = await supabase
-          .from('reminders')
-          .select('id, title')
+        // Relance du jour ou en retard de cette fiche : comptée par la base, dans le fuseau du compte (été comme hiver)
+        const { data: dueRows } = await supabase
+          .from('reminders_open')
+          .select(OPEN_REMINDER_COLUMNS)
           .eq('company_id', company.id)
-          .is('completed_at', null)
-          .lte('due_at', `${todayInParis()}T23:59:59+01:00`)
+          .eq('is_due', true)
           .order('due_at')
           .limit(1)
-          .maybeSingle()
+        const due = toOpenReminders(dueRows)[0]
         if (due) reminder = { id: due.id, title: due.title }
       }
     } else if (tool === 'propose_reminder') {
