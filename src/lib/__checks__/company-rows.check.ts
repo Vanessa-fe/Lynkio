@@ -27,6 +27,7 @@ function company(overrides: Partial<ValidCompany>): ValidCompany {
     notes: null,
     estimatedAmount: null,
     nextAction: null,
+    sourceUrl: null,
     ...overrides,
   } as ValidCompany
 }
@@ -40,7 +41,7 @@ const official: OfficialData = {
 }
 
 test('ajout à la main : en démarche tout de suite, dans l’étape décidée par le service', () => {
-  const row = newCompanyRow(company({}), { stageId: 'etape', official: null, now })
+  const row = newCompanyRow(company({}), { origin: 'manual', stageId: 'etape', official: null, now })
   assert.equal(row.origin, 'manual')
   assert.equal(row.name, 'Atelier Martin')
   assert.equal(row.stage_id, 'etape')
@@ -50,18 +51,18 @@ test('ajout à la main : en démarche tout de suite, dans l’étape décidée p
 })
 
 test('« Commencer à prospecter » décoché : une découverte (pas en démarche)', () => {
-  assert.equal(newCompanyRow(company({ startProspecting: false }), { stageId: null, official: null, now }).engaged_at, null)
+  assert.equal(newCompanyRow(company({ startProspecting: false }), { origin: 'manual', stageId: null, official: null, now }).engaged_at, null)
 })
 
 test('technologies : la liste et sa date d’analyse ; liste vide, pas de date', () => {
-  const withStack = newCompanyRow(company({ detectedStack: ['WordPress'] }), { stageId: null, official: null, now })
+  const withStack = newCompanyRow(company({ detectedStack: ['WordPress'] }), { origin: 'manual', stageId: null, official: null, now })
   assert.deepEqual(withStack.detected_stack, ['WordPress'])
   assert.equal(withStack.stack_detected_at, now.toISOString())
-  assert.equal(newCompanyRow(company({ detectedStack: [] }), { stageId: null, official: null, now }).stack_detected_at, null)
+  assert.equal(newCompanyRow(company({ detectedStack: [] }), { origin: 'manual', stageId: null, official: null, now }).stack_detected_at, null)
 })
 
 test('pré-remplie depuis le registre : NAF, effectif, création et chiffres (résultat arrondi)', () => {
-  const row = newCompanyRow(company({ registrationId: '123456789' }), { stageId: null, official, now })
+  const row = newCompanyRow(company({ registrationId: '123456789' }), { origin: 'manual', stageId: null, official, now })
   assert.equal(row.registration_id, '123456789')
   assert.equal(row.naf_code, '62.01Z')
   assert.equal(row.headcount_code, '11')
@@ -69,7 +70,7 @@ test('pré-remplie depuis le registre : NAF, effectif, création et chiffres (r�
   assert.equal(row.revenue, 1_200_000)
   assert.equal(row.net_income, 45_679)
   assert.equal(row.finances_year, 2024)
-  const noFinances = newCompanyRow(company({}), { stageId: null, official: { ...official, finances: null }, now })
+  const noFinances = newCompanyRow(company({}), { origin: 'manual', stageId: null, official: { ...official, finances: null }, now })
   assert.equal(noFinances.revenue, null)
   assert.equal(noFinances.net_income, null)
 })
@@ -89,4 +90,13 @@ test('dirigeants du registre : décideurs, source « recherche-entreprises »', 
   assert.deepEqual(directorContacts(official), [
     { first_name: 'Claire', last_name: 'Martin', role: 'Présidente', is_decision_maker: true, data_source: 'recherche-entreprises' },
   ])
+})
+
+test('ajoutée par un assistant IA : provenance « mcp » ; lien de l’annonce écrit (T7, T1)', () => {
+  const row = newCompanyRow(company({ sourceUrl: 'https://exemple.fr/offre' }), { origin: 'mcp', stageId: null, official: null, now })
+  assert.equal(row.origin, 'mcp')
+  assert.equal(row.source_url, 'https://exemple.fr/offre')
+  // Modification : lien effacé (T4) ; lien non fourni : colonne non touchée
+  assert.deepEqual(companyColumns({ sourceUrl: null }, now), { source_url: null })
+  assert.equal('source_url' in companyColumns({ city: 'Lille' }, now), false)
 })

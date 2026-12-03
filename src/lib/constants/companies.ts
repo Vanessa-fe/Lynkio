@@ -11,3 +11,7 @@ export const COMPANIES_LIMIT = 1000
 export const COMPANIES_PAGE_SIZE = 100
 // Lien « Voir les entreprises ajoutées » (fin d'un import) : /companies?ajoutees=aujourdhui
 export const ADDED_TODAY_PARAM = 'aujourdhui'
+
+// Fiche, personne, échange ou relance créés par l'assistant IA de l'utilisatrice (serveur MCP : origin ou
+// created_via « mcp »). Même mention partout (badge, fiche, chronologie, relances)
+export const VIA_ASSISTANT = 'via un assistant IA'

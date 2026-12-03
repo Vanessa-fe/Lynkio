@@ -28,6 +28,7 @@ import { ArrowRight, Clock, Building2, Trash2, AlertCircle } from 'lucide-react'
 import { ReminderFormDialog } from './reminder-form-dialog'
 import { formatDate } from '@/lib/utils/dates'
 import { confirmAction } from '@/components/ui/confirm-dialog'
+import { VIA_ASSISTANT } from '@/lib/constants/companies'
 
 interface RemindersListProps {
   reminders: ReminderWithRelations[]
@@ -227,6 +228,9 @@ export function RemindersList({
                                 >
                                   {reminder.title}
                                 </h4>
+                                {reminder.created_via === 'mcp' && (
+                                  <p className="text-xs text-muted-foreground">Programmée {VIA_ASSISTANT}</p>
+                                )}
                               </div>
                               <Badge
                                 variant={reminderPriorityBadgeVariants[reminder.priority ?? 'medium']}

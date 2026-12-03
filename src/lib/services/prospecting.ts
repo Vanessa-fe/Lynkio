@@ -1,6 +1,6 @@
 import { planStartProspecting, type MeaningStage } from '@/lib/stage-meaning'
 import { ownsCompany, updateCompany } from './companies'
-import { fail, ok, type ReadContext, type Result, type ServiceContext } from './types'
+import { fail, ok, type Result, type ServiceContext } from './types'
 
 // Démarche commerciale : une découverte entre dans le suivi (« Commencer à prospecter ») ou en sort
 // (« Retirer du suivi »). Appelé par les écrans (src/lib/actions/companies.ts), dont les actions de Sophie
@@ -20,10 +20,10 @@ export type ProspectingStarted =
  * Entrée ou sortie du suivi, dans la chronologie de la fiche (exclue des compteurs d'échanges). La démarche
  * est enregistrée même si la note échoue : seulement signalé dans les journaux.
  */
-async function noteSystemEvent({ supabase, userId }: ReadContext, companyId: string, subject: string) {
+async function noteSystemEvent({ supabase, userId, via }: ServiceContext, companyId: string, subject: string) {
   const { error } = await supabase
     .from('company_interactions')
-    .insert({ user_id: userId, company_id: companyId, type: 'system_event', status: 'done', subject })
+    .insert({ user_id: userId, company_id: companyId, type: 'system_event', status: 'done', subject, created_via: via })
   if (error) console.error('System event error:', error)
 }
 

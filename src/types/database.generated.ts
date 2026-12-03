@@ -140,6 +140,7 @@ export type Database = {
           segment_set_by: string
           size_category: string | null
           source_id: string | null
+          source_url: string | null
           stack_detected_at: string | null
           stage_id: string | null
           strategy_id: string | null
@@ -188,6 +189,7 @@ export type Database = {
           segment_set_by?: string
           size_category?: string | null
           source_id?: string | null
+          source_url?: string | null
           stack_detected_at?: string | null
           stage_id?: string | null
           strategy_id?: string | null
@@ -235,6 +237,7 @@ export type Database = {
           segment_set_by?: string
           size_category?: string | null
           source_id?: string | null
+          source_url?: string | null
           stack_detected_at?: string | null
           stage_id?: string | null
           strategy_id?: string | null
@@ -411,6 +414,7 @@ export type Database = {
           contact_id: string | null
           content: string | null
           created_at: string
+          created_via: string
           direction: string | null
           duration_seconds: number | null
           id: string
@@ -426,6 +430,7 @@ export type Database = {
           contact_id?: string | null
           content?: string | null
           created_at?: string
+          created_via?: string
           direction?: string | null
           duration_seconds?: number | null
           id?: string
@@ -440,6 +445,7 @@ export type Database = {
           contact_id?: string | null
           content?: string | null
           created_at?: string
+          created_via?: string
           direction?: string | null
           duration_seconds?: number | null
           id?: string
@@ -1550,6 +1556,7 @@ export type Database = {
           company_id: string | null
           completed_at: string | null
           created_at: string | null
+          created_via: string
           due_at: string
           id: string
           priority: string | null
@@ -1561,6 +1568,7 @@ export type Database = {
           company_id?: string | null
           completed_at?: string | null
           created_at?: string | null
+          created_via?: string
           due_at: string
           id?: string
           priority?: string | null
@@ -1571,6 +1579,7 @@ export type Database = {
           company_id?: string | null
           completed_at?: string | null
           created_at?: string | null
+          created_via?: string
           due_at?: string
           id?: string
           priority?: string | null
@@ -2258,6 +2267,10 @@ export type Database = {
         Returns: string
       }
       brevo_contact: { Args: { p_user_id: string }; Returns: Json }
+      call_scheduled_function: {
+        Args: { p_body: Json; p_function: string; p_timeout_ms: number }
+        Returns: number
+      }
       claim_due_prospection_runs: {
         Args: { p_limit?: number }
         Returns: string[]
@@ -2356,6 +2369,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      is_valid_cron_secret: { Args: { p_secret: string }; Returns: boolean }
       linkedin_send_caps: { Args: Record<PropertyKey, never>; Returns: Json }
       log_my_data_access: {
         Args: { p_action: string; p_details?: Json }

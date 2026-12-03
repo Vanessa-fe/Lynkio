@@ -224,10 +224,25 @@ d'environnement des fonctions (deux copies peuvent se désynchroniser ; changer 
 
 ## Étape 5 — `source_url` et traçabilité
 
-- [ ] `companies.source_url` (http/https, 2 000 caractères), formulaire + « Voir l'annonce » sur la fiche
-- [ ] `sourceName` rattaché à une source existante seulement, jamais créée automatiquement
-- [ ] `companies.origin = 'mcp'` (badge de provenance), `company_contacts.data_source = 'mcp'`
-- [ ] `created_via` (`app` | `mcp`) sur `company_interactions` et `reminders`, affiché « via un assistant IA »
+Conception et choix validés le 3/12 : lien sans protocole → `https://` ajouté ; source inconnue donnée par un
+assistant → fiche créée sans source et l'assistant le sait (`sourceMatched`) ; fiche d'un assistant → badge
+« Ajoutée par vous · via un assistant IA ».
+
+- [x] `companies.source_url` (http/https, 2 000 caractères, sans espace), champ « Lien de l'annonce » + « Voir
+      l'annonce » sur la fiche. Règle dans `src/lib/source-url.ts` (https:// ajouté, autres protocoles refusés)
+- [x] `sourceName` rattaché à une source existante seulement, jamais créée : `services/sources.ts`, à la casse, aux
+      accents et aux espaces près (sans `LIKE` : `%` et `_` pris à la lettre). Remplace la recherche de la source
+      « LinkedIn » de l'ajout d'une personne (même règle)
+- [x] `companies.origin = 'mcp'` et `company_contacts.data_source = 'mcp'`, décidés par `manualOrigin(ctx.via)`
+      (`services/types.ts`) ; badge, « Pourquoi cette entreprise », « Ajoutée le… » et Sophie le disent
+- [x] `created_via` (`app` | `mcp`) sur `company_interactions` et `reminders`, écrit par les services ;
+      « via un assistant IA » dans la chronologie et la liste des relances
+- [x] Migration `00103` (additive) appliquée le 3/12 avec feu vert ; types régénérés (y compris les fonctions de
+      `00102`). Vrais tests : T1, T2, T4 (lien), T3 (refus à l'écran), T5 (« Nouvelle personne » depuis LinkedIn
+      → source « LinkedIn »), T8 (écritures de l'app : `manual`, `app`), T10 (échange et relance `mcp`). Tests
+      SQL (T3, T12, T13, T14) en répétition à blanc ; node (T2, T3, T6, T7, T8)
+- [ ] Mise en ligne, avec feu vert : `00104` (provenance `mcp`, `create_prospect` avec `source_url`) et
+      redéploiement de `sophie-chat` ; puis T9 (fiche `mcp` à l'écran) et T11 (Sophie)
 
 ## Étape 6 — Lectures partagées avec Sophie
 
@@ -289,6 +304,9 @@ d'environnement des fonctions (deux copies peuvent se désynchroniser ; changer 
   additive si on veut le tout ou rien
 - Formulaire d'entreprise : « Commencer à prospecter » décoché avec une étape autre que celle d'arrivée → la
   fiche est quand même en démarche (trigger `engage_on_stage`, règle voulue). L'écran ne le signale pas
+- Provenance d'une fiche formulée à quatre endroits (badge, « Pourquoi cette entreprise », « Ajoutée le… », résumé
+  de Sophie dans `sophie-chat`) ; seul le libellé « via un assistant IA » est partagé (`VIA_ASSISTANT`). À
+  regrouper dans une petite PR à part
 - `ActionResult` redéfini dans 21 fichiers d'actions hors CRM (account, api-keys, auth, company-import,
   company-lookup, data-retention, feedback, icp, linkedin-sequences, message-style, offer, pipeline-settings,
   prospect-lists, prospection, signal-recommendation, signals, strategies, support, user-profile, whatsapp,

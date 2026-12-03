@@ -62,6 +62,7 @@ import type { CompanyContact, CompanyInteractionType, CompanyInteractionWithCont
 import { formatDate } from '@/lib/utils/dates'
 import { MessageDraftDialog } from './message-draft-dialog'
 import { confirmAction } from '@/components/ui/confirm-dialog'
+import { VIA_ASSISTANT } from '@/lib/constants/companies'
 
 const typeIcons: Record<CompanyInteractionType, React.ReactNode> = {
   email: <Mail className="w-5 h-5" />,
@@ -237,6 +238,9 @@ export function CompanyInteractions({
                               <span className="text-sm text-muted-foreground">
                                 · {contactDisplayName(interaction.contact)}
                               </span>
+                            )}
+                            {interaction.created_via === 'mcp' && (
+                              <span className="text-sm text-muted-foreground">· {VIA_ASSISTANT}</span>
                             )}
                           </div>
 
