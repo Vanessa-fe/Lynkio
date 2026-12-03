@@ -39,36 +39,9 @@ export const updateReminderSchema = baseReminderSchema.partial()
 export type CreateReminderInput = z.infer<typeof createReminderSchema>
 export type UpdateReminderInput = z.infer<typeof updateReminderSchema>
 
-// Utilitaires
+// Ancienne règle « en retard à l'heure près », encore lue par la liste des relances. Supprimée quand la liste
+// lira la vue reminders_open (« en retard » = prévue un jour précédent, supabase/functions/_shared/open-reminders.ts)
 export function isReminderOverdue(dueAt: Date, completedAt?: Date | null): boolean {
   if (completedAt) return false
   return new Date(dueAt) < new Date()
-}
-
-export function isReminderDueToday(dueAt: Date): boolean {
-  const today = new Date()
-  const due = new Date(dueAt)
-  return (
-    due.getDate() === today.getDate() &&
-    due.getMonth() === today.getMonth() &&
-    due.getFullYear() === today.getFullYear()
-  )
-}
-
-export function isReminderDueThisWeek(dueAt: Date): boolean {
-  const today = new Date()
-  const weekFromNow = new Date(today.getTime() + 7 * 24 * 60 * 60 * 1000)
-  const due = new Date(dueAt)
-  return due >= today && due <= weekFromNow
-}
-
-export function getReminderUrgency(
-  dueAt: Date,
-  priority: ReminderPriority,
-  completedAt?: Date | null
-): 'overdue' | 'urgent' | 'upcoming' | 'completed' {
-  if (completedAt) return 'completed'
-  if (isReminderOverdue(dueAt, completedAt)) return 'overdue'
-  if (priority === 'high' || isReminderDueToday(dueAt)) return 'urgent'
-  return 'upcoming'
 }
