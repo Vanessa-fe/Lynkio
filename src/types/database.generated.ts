@@ -2107,6 +2107,7 @@ export type Database = {
           sophie_auto_open: boolean
           sophie_daily_messages: number
           sophie_suggestions: boolean
+          timezone: string
           updated_at: string | null
           whatsapp_daily_limit: number
         }
@@ -2128,6 +2129,7 @@ export type Database = {
           sophie_auto_open?: boolean
           sophie_daily_messages?: number
           sophie_suggestions?: boolean
+          timezone?: string
           updated_at?: string | null
           whatsapp_daily_limit?: number
         }
@@ -2148,6 +2150,7 @@ export type Database = {
           sophie_auto_open?: boolean
           sophie_daily_messages?: number
           sophie_suggestions?: boolean
+          timezone?: string
           updated_at?: string | null
           whatsapp_daily_limit?: number
         }
@@ -2215,6 +2218,34 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "contact_outreach"
             referencedColumns: ["contact_id", "company_id"]
+          },
+        ]
+      }
+      reminders_open: {
+        Row: {
+          company_id: string | null
+          company_kind: string | null
+          company_name: string | null
+          created_at: string | null
+          created_via: string | null
+          due_at: string | null
+          due_on: string | null
+          id: string | null
+          is_due: boolean | null
+          is_overdue: boolean | null
+          priority: string | null
+          timezone: string | null
+          title: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "reminders_company_fkey"
+            columns: ["company_id", "user_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id", "user_id"]
           },
         ]
       }
@@ -2370,6 +2401,7 @@ export type Database = {
         Returns: undefined
       }
       is_valid_cron_secret: { Args: { p_secret: string }; Returns: boolean }
+      is_valid_timezone: { Args: { p_timezone: string }; Returns: boolean }
       linkedin_send_caps: { Args: Record<PropertyKey, never>; Returns: Json }
       log_my_data_access: {
         Args: { p_action: string; p_details?: Json }
@@ -2442,6 +2474,23 @@ export type Database = {
         Returns: undefined
       }
       score_company: { Args: { p_company_id: string }; Returns: undefined }
+      search_prospects: {
+        Args: { p_limit?: number; p_query?: string; p_stage_kinds?: string[] }
+        Returns: {
+          city: string
+          company_id: string
+          engaged_at: string
+          kind: string
+          last_interaction_at: string
+          matched_contact: string
+          matched_on: string
+          name: string
+          next_reminder_on: string
+          stage_kind: string
+          stage_name: string
+          website: string
+        }[]
+      }
       set_sophie_preferences:
         | {
             Args: { p_digest: boolean; p_frequency: string }

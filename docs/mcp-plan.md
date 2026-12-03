@@ -241,14 +241,32 @@ assistant → fiche créée sans source et l'assistant le sait (`sourceMatched`)
       `00102`). Vrais tests : T1, T2, T4 (lien), T3 (refus à l'écran), T5 (« Nouvelle personne » depuis LinkedIn
       → source « LinkedIn »), T8 (écritures de l'app : `manual`, `app`), T10 (échange et relance `mcp`). Tests
       SQL (T3, T12, T13, T14) en répétition à blanc ; node (T2, T3, T6, T7, T8)
-- [ ] Mise en ligne, avec feu vert : `00104` (provenance `mcp`, `create_prospect` avec `source_url`) et
-      redéploiement de `sophie-chat` ; puis T9 (fiche `mcp` à l'écran) et T11 (Sophie)
+- [x] Mise en ligne le 3/12 (feu vert) : `00104` appliquée vers 11 h 50 (heure de Paris), tests SQL passés sur la
+      base en ligne, `sophie-chat` redéployée. T9 (fiche `mcp` : badge, « Pourquoi », « Ajoutée le… », chronologie,
+      relance) et T11 (Sophie : « ajoutée par vous via un assistant IA ») réussis, sur main en local avec le
+      Compte Test (sur filonea.fr, le navigateur est connecté à un autre compte)
 
 ## Étape 6 — Lectures partagées avec Sophie
 
-- [ ] Vue `reminders_open` (`security_invoker = true`) : relances ouvertes, fiche, `due_on` (Paris), `is_due`
-- [ ] Fonction `search_prospects(p_query, p_stage_kinds, p_limit)` (*security invoker*, `search_path = ''`)
-- [ ] (Facultatif, en fin de plan) Sophie utilise ces deux lectures
+Conception validée le 3/12, avec ses choix : textes comparés avec `company_name_key` (la règle des doublons) ;
+texte vide → la liste ; fuseau lu sur le profil et non figé sur Paris.
+
+- [x] `user_profiles.timezone` (défaut `Europe/Paris`, noms IANA seulement : `is_valid_timezone`), pour les
+      utilisatrices hors d'Europe (Québec, Réunion…)
+- [x] Vue `reminders_open` (`security_invoker = true`) : relances ouvertes, fiche, `due_on` dans le fuseau du
+      compte, `is_due` (du jour ou en retard), `is_overdue`
+- [x] Fonction `search_prospects(p_query, p_stage_kinds, p_limit)` (*security invoker*, `search_path = ''`) : nom,
+      site, SIREN/BCE, nom ou e-mail d'une personne ; classement nom identique > commence par > contient > site >
+      personne, puis fiche en démarche, puis la plus active ; limite 1 à 50 (10 par défaut)
+- [x] Migration `00105` (additive), appliquée le 3/12 avec feu vert ; types régénérés. Tests SQL (`shared_reads.sql`)
+      en répétition à blanc puis sur la base en ligne : V1 à V9 (dont minuit à
+      Paris, heure d'été, et Montréal : même instant, aujourd'hui pour elle, demain à Paris), S1 à S10. S11 sur les
+      vraies données du Compte Test (350 fiches, 377 personnes) : 24 à 27 ms par recherche (170 à 240 ms avant de
+      calculer chaque clé une seule fois), 1 ms pour la vue
+- [ ] PR à part, juste après, avant l'étape 7 : les quatre calculs de « aujourd'hui » (accueil, résumé et outil
+      de Sophie, semaine des relances) passent par `reminders_open`
+- [ ] (Facultatif, en fin de plan) Sophie cherche une fiche avec `search_prospects` (aujourd'hui `ilike` sur le
+      nom seul, sensible aux accents)
 
 ## Étapes 7 à 10 — Serveur MCP (V1, JWT en Bearer)
 
@@ -307,6 +325,14 @@ assistant → fiche créée sans source et l'assistant le sait (`sourceMatched`)
 - Provenance d'une fiche formulée à quatre endroits (badge, « Pourquoi cette entreprise », « Ajoutée le… », résumé
   de Sophie dans `sophie-chat`) ; seul le libellé « via un assistant IA » est partagé (`VIA_ASSISTANT`). À
   regrouper dans une petite PR à part
+- `search_prospects` recalcule `company_name_key` pour chaque fiche et chaque personne à chaque recherche
+  (≈ 0,035 ms par ligne : 25 ms pour 350 fiches et 377 personnes, ≈ 50 ms vers 700 fiches et autant de personnes ;
+  le plus gros compte en a 391 le 3/12). Quand le volume le demandera : stocker la clé dans une colonne générée
+  (`companies.name_key`, clé des personnes), indexée (trigrammes, extension `pg_trgm`) ; la règle des doublons
+  pourra la réutiliser
+- Deux fuseaux par compte : `user_profiles.timezone` (relances, étape 6) et `prospection_settings.timezone`
+  (heure des recherches planifiées). Tous deux `Europe/Paris` aujourd'hui ; à unifier (le planning lirait le
+  profil) quand un écran permettra de choisir son fuseau
 - `ActionResult` redéfini dans 21 fichiers d'actions hors CRM (account, api-keys, auth, company-import,
   company-lookup, data-retention, feedback, icp, linkedin-sequences, message-style, offer, pipeline-settings,
   prospect-lists, prospection, signal-recommendation, signals, strategies, support, user-profile, whatsapp,
