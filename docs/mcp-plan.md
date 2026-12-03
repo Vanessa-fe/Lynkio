@@ -290,11 +290,14 @@ chacune mise en ligne et testée avant la suivante.
       J7, J11 ; J12 : les quatre pages sont « ƒ Dynamic » au build et envoient `private, no-cache, no-store` ;
       compteurs de l'accueil vérifiés (« 2 relances à faire, dont 1 en retard » : la relance de 9 h n'est plus en
       retard à 13 h 47)
-- [ ] C. Sophie : suggestions (app), résumé de la fiche et de l'accueil, outils (« que dois-je faire ? » : en retard
+- [x] C. Sophie : suggestions (app), résumé de la fiche et de l'accueil, outils (« que dois-je faire ? » : en retard
       et 7 prochains jours par `days_until` ; « noter un échange » : relance du jour par `is_due`), tous par
       `toOpenReminders`. Le résumé d'une fiche datait l'échéance en UTC (`slice(0, 10)`) : corrigé. Vrai test J8
-      (suggestions : « le lundi 30 novembre (en retard) », « hier (en retard) », « aujourd'hui ») réussi le 3/12 ;
-      J9 et J10 après redéploiement de `sophie-chat`, avec feu vert
+      (suggestions : « le lundi 30 novembre (en retard) », « hier (en retard) », « aujourd'hui ») réussi le 3/12.
+      `sophie-chat` redéployée le 3/12 (feu vert) ; vers 22 h 17 (heure de Paris) : J9 (« 2 relances à faire
+      aujourd'hui ou en retard, dont 1 en retard » ; « que dois-je faire ? » : hier en retard, ce matin 9 h
+      « aujourd'hui », dans 3 jours, pas celle dans 9 jours) et J10 (carte « Marquer aussi la relance … comme
+      faite », décochée) réussis
 
 | # | Cas | Attendu | PR | Test |
 |---|---|---|---|---|
@@ -313,8 +316,26 @@ chacune mise en ligne et testée avant la suivante.
 
 ## Étapes 7 à 10 — Serveur MCP (V1, JWT en Bearer)
 
-- [ ] 7 `proxy.ts` exclut `/api/mcp` et `/.well-known/` ; squelette `src/app/api/mcp/route.ts` ; client Supabase créé
-      avec le jeton (`src/lib/supabase/token.ts`) ; `401` + `WWW-Authenticate` ; script `scripts/jeton-test.mjs`
+- [x] 7 Décisions du 3/12 : script de jeton qui demande le mot de passe dans le terminal (masqué, rien de stocké,
+      jamais `service_role`) ; outil en lecture seule `whoami` pour valider la chaîne (à garder ou non : étape 8) ;
+      contrôle de l'origine des navigateurs.
+      - `proxy.ts` exclut exactement `/api/mcp` (`/api/mcp-test`, `/api/mcp/…` restent protégés) et `/.well-known/`
+      - `src/lib/supabase/token.ts` : `getClaims` (signature, sans appel réseau) puis `acceptClaims`
+        (`src/lib/mcp/bearer.ts`, pur) : rôle `authenticated`, identifiant, audience, non expiré ; clé publique et
+        `service_role` refusées ; client Supabase lié au jeton (clé publique, RLS) → contexte `{ supabase, userId,
+        via: 'mcp' }`. Un jeton illisible faisait lever `getClaims` (500) : attrapé, refus 401
+      - `src/app/api/mcp/route.ts` : origine contrôlée (filonea.fr, localhost), puis `401` + `WWW-Authenticate:
+        Bearer realm="filonea", error="invalid_token"` (le motif seul, jamais la raison), puis SDK
+        `@modelcontextprotocol/server` 2.4.0 (version figée), sans état ; GET / DELETE 405
+      - `src/lib/mcp/server.ts` : outil `whoami` (`readOnlyHint`, `openWorldHint: false`, sortie typée) via
+        `services/account.ts`
+      - `scripts/jeton-test.mjs` : jeton du Compte Test ; `--appel <adresse>` appelle le serveur sans afficher le jeton
+      - Tests : node (`mcp-bearer.check.ts` : en-tête, rôle, expiration, audience ; `mcp-guard.check.ts` : aucune
+        mention de `service_role` dans le code MCP). Vrais tests en local le 3/12 : M1 (401 sans jeton), M2 (jetons
+        illisibles et signature falsifiée : 401), M3 (clé publique : 401), M4 (`initialize`, `tools/list`, `whoami`
+        → Compte Test), M5 (`/api/mcp` non redirigée), M6 (`/dashboard`, `/api/mcp-test`, `/api/mcp/x` →
+        `/login`), M7 (GET / DELETE 405, POST non JSON 415), M8 (autre site 403, filonea.fr passe). M10 (en ligne)
+        après mise en ligne. Pour le protocole 2025-06-18, le SDK répond en flux (`text/event-stream`, un message)
 - [ ] 8 Lectures : `search_prospects`, `get_prospect`, `list_follow_ups_due` (`readOnlyHint: true`, `openWorldHint: false`)
 - [ ] 9 Écritures : `create_prospect` (`idempotentHint: true`, renvoie `alreadyExisted` et `matchedBy`),
       `log_interaction`, `schedule_follow_up` (date `AAAA-MM-JJ`, 9 h Paris, renvoyée en toutes lettres)
@@ -326,7 +347,9 @@ chacune mise en ligne et testée avant la suivante.
 
 - [ ] O1 Durcissement : RLS restrictive pour les jetons avec `client_id` (aucun `DELETE`, tables CRM seulement),
       garde dans les fonctions Supabase sensibles, inventaire des RPC `SECURITY DEFINER`, API Auth vérifiée
-- [ ] O2 Page `/oauth/consent` + « Paramètres > Assistants connectés » (liste et révocation)
+- [ ] O2 Page `/oauth/consent` + « Paramètres > Assistants connectés » (liste et révocation). À prendre en compte :
+      un jeton reste valable jusqu'à son expiration (≈ 1 h), même après déconnexion ou révocation (vérification de
+      signature sans appel réseau, étape 7)
 - [ ] O3 Métadonnées RFC 9728 pour `https://filonea.fr/api/mcp`
 - [ ] O4 Réglages Supabase (Vanessa) : OAuth Server, Authorization Path `/oauth/consent`, DCR
 - [ ] O5 Test dans Claude avec le Compte Test, après mise en ligne
@@ -382,6 +405,8 @@ chacune mise en ligne et testée avant la suivante.
   sont à Paris le 3/12 ; à aligner sur `user_profiles.timezone` quand une utilisatrice hors d'Europe arrivera
 - Page Suivi : « X relances trouvées sur N » ne compte dans N que les relances à faire ; avec le filtre « Toutes »
   (terminées comprises), « 6 trouvées sur 5 ». Déjà le cas avant l'étape 6 bis
+- `npm audit` (vu le 3/12, avant l'étape 7, sans lien avec le SDK MCP) : `cross-spawn` (critique, Windows
+  seulement), `ws` (haute), `dompurify` (moyenne). `npm audit fix` les corrige ; à faire dans une PR à part
 - `ActionResult` redéfini dans 21 fichiers d'actions hors CRM (account, api-keys, auth, company-import,
   company-lookup, data-retention, feedback, icp, linkedin-sequences, message-style, offer, pipeline-settings,
   prospect-lists, prospection, signal-recommendation, signals, strategies, support, user-profile, whatsapp,
