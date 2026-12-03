@@ -18,8 +18,16 @@ export type SophieSuggestion = {
 }
 
 export type SuggestionFacts = {
-  // Relances non faites, dues aujourd'hui ou avant (les plus anciennes d'abord)
-  dueReminders: { id: string; title: string; dueAt: string; companyId: string | null; companyName: string | null }[]
+  // Relances non faites, du jour ou en retard (les plus anciennes d'abord), classées par la base (vue
+  // reminders_open, fuseau du compte) : en retard ou non, et le jour en mots (« hier », « le lundi 30 novembre »)
+  dueReminders: {
+    id: string
+    title: string
+    companyId: string | null
+    companyName: string | null
+    isOverdue: boolean
+    dueDay: string
+  }[]
   // Entreprises en démarche dont le dernier échange est un envoi resté sans réponse, sans relance prévue
   unanswered: {
     interactionId: string
@@ -68,26 +76,17 @@ function daysBetween(from: Date, to: Date): number {
   return Math.round((Date.parse(parisDay(to)) - Date.parse(parisDay(from))) / DAY_MS)
 }
 
-function formatDay(date: Date): string {
-  return new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', weekday: 'long', day: 'numeric', month: 'long' }).format(date)
-}
-
 export function buildSophieWelcome(facts: SuggestionFacts, options: { now: Date; dismissed: Set<string> }): SophieWelcome {
   const { now, dismissed } = options
   const all: SophieSuggestion[] = []
 
   // 1. Relances prévues : ce qui ne peut pas attendre
   for (const reminder of facts.dueReminders) {
-    const due = new Date(reminder.dueAt)
-    const late = daysBetween(due, now)
     all.push({
       key: `reminder:${reminder.id}`,
       kind: 'reminder',
       label: reminder.companyName ? `Relancer ${reminder.companyName}` : reminder.title,
-      detail:
-        late <= 0
-          ? 'Relance prévue aujourd’hui'
-          : `Relance prévue ${late === 1 ? 'hier' : `le ${formatDay(due)}`} (en retard)`,
+      detail: reminder.isOverdue ? `Relance prévue ${reminder.dueDay} (en retard)` : 'Relance prévue aujourd’hui',
       href: reminder.companyId ? `/companies/${reminder.companyId}` : '/reminders',
     })
   }

@@ -7,6 +7,7 @@
 
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { describeStage, type MeaningStage } from '../../../src/lib/stage-meaning.ts'
+import { dueDayPhrase, OPEN_REMINDER_COLUMNS, toOpenReminders } from '../_shared/open-reminders.ts'
 
 export type PageContext = { page: string; entityType: 'company' | null; entityId: string | null }
 
@@ -78,7 +79,7 @@ export async function loadPageFacts(supabase: SupabaseClient, userId: string, co
 }
 
 export async function companyFacts(supabase: SupabaseClient, companyId: string): Promise<string> {
-  const [{ data: company }, { data: stages }, { data: signals }, { data: qualification }, { data: contacts }, { data: exchanges }, { data: reminders }, { data: followUps }] =
+  const [{ data: company }, { data: stages }, { data: signals }, { data: qualification }, { data: contacts }, { data: exchanges }, { data: reminderRows }, { data: followUps }] =
     await Promise.all([
       supabase
         .from('companies')
@@ -110,13 +111,8 @@ export async function companyFacts(supabase: SupabaseClient, companyId: string):
         .neq('type', 'system_event')
         .order('occurred_at', { ascending: false })
         .limit(6),
-      supabase
-        .from('reminders')
-        .select('title, due_at')
-        .eq('company_id', companyId)
-        .is('completed_at', null)
-        .order('due_at')
-        .limit(3),
+      // Relances à faire : jour et retard comptés par la base, dans le fuseau du compte (vue reminders_open)
+      supabase.from('reminders_open').select(OPEN_REMINDER_COLUMNS).eq('company_id', companyId).order('due_at').limit(3),
       supabase.from('exchange_follow_ups').select('follow_up_number').eq('company_id', companyId).gt('follow_up_number', 0),
     ])
 
@@ -165,9 +161,10 @@ export async function companyFacts(supabase: SupabaseClient, companyId: string):
     (exchange) => `- ${exchange.type}${exchange.direction ? ` ${exchange.direction === 'incoming' ? 'reçu' : 'envoyé'}` : ''}${exchange.status !== 'done' ? ` (${exchange.status})` : ''} le ${day(exchange.occurred_at)}`
   )
   lines.push(exchangeLines.length > 0 ? `Derniers échanges notés :\n${exchangeLines.join('\n')}` : 'Échanges notés : aucun')
+  const reminders = toOpenReminders(reminderRows)
   lines.push(
-    (reminders ?? []).length > 0
-      ? `Relances prévues : ${(reminders ?? []).map((reminder) => `${reminder.title} (${day(reminder.due_at)})`).join(' ; ')}`
+    reminders.length > 0
+      ? `Relances prévues : ${reminders.map((reminder) => `${reminder.title} (${dueDayPhrase(reminder)}${reminder.isOverdue ? ', en retard' : ''})`).join(' ; ')}`
       : 'Relances prévues : aucune'
   )
   return lines.join('\n')
@@ -175,21 +172,18 @@ export async function companyFacts(supabase: SupabaseClient, companyId: string):
 
 async function dashboardFacts(supabase: SupabaseClient, userId: string): Promise<string> {
   const weekAgo = new Date(Date.now() - 7 * 86_400_000).toISOString()
-  const endOfToday = new Date()
-  endOfToday.setUTCHours(23, 59, 59, 999)
-  const [discovered, engaged, reminders, run] = await Promise.all([
+  const [discovered, engaged, due, overdue, run] = await Promise.all([
     supabase.from('companies').select('id', { count: 'exact', head: true }).eq('user_id', userId).is('engaged_at', null).gte('created_at', weekAgo),
     supabase.from('companies').select('id', { count: 'exact', head: true }).eq('user_id', userId).not('engaged_at', 'is', null),
-    supabase.from('reminders').select('due_at').eq('user_id', userId).is('completed_at', null).lte('due_at', endOfToday.toISOString()).limit(50),
+    // Du jour ou en retard, en retard : comptés par la base, dans le fuseau du compte (vue reminders_open)
+    supabase.from('reminders_open').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('is_due', true),
+    supabase.from('reminders_open').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('is_overdue', true),
     supabase.from('pipeline_runs').select('status, started_at, companies_created, error').eq('user_id', userId).order('started_at', { ascending: false }).limit(1).maybeSingle(),
   ])
-  const now = Date.now()
-  const due = reminders.data ?? []
-  const overdue = due.filter((reminder) => new Date(reminder.due_at).getTime() < now - 12 * 3_600_000).length
   return [
     `Nouvelles découvertes cette semaine (pas encore en démarche) : ${discovered.count ?? 0}`,
     `Entreprises en démarche commerciale : ${engaged.count ?? 0}`,
-    `Relances du jour ou en retard : ${due.length} (dont ${overdue} en retard)`,
+    `Relances du jour ou en retard : ${due.count ?? 0} (dont ${overdue.count ?? 0} en retard)`,
     run.data
       ? `Dernière recherche : ${day(run.data.started_at)}, ${run.data.status === 'failed' ? `échouée (${run.data.error ?? 'erreur'})` : `${run.data.companies_created} entreprise(s) ajoutée(s)`}`
       : 'Aucune recherche lancée pour l’instant',

@@ -12,24 +12,39 @@ test('rien à signaler : aucune suggestion artificielle', () => {
   assert.deepEqual(welcome.suggestions, [])
 })
 
-test('relance du jour puis en retard, avec le nom de l’entreprise', () => {
+test('relance en retard puis du jour, avec le nom de l’entreprise (J8)', () => {
   const welcome = buildSophieWelcome(
     {
       ...empty,
       dueReminders: [
-        { id: 'r1', title: 'Relancer A', dueAt: '2026-11-15T08:00:00Z', companyId: 'c1', companyName: 'ACME' },
-        { id: 'r2', title: 'Appeler', dueAt: '2026-11-17T08:00:00Z', companyId: null, companyName: null },
+        { id: 'r1', title: 'Relancer A', companyId: 'c1', companyName: 'ACME', isOverdue: true, dueDay: 'le dimanche 15 novembre' },
+        { id: 'r2', title: 'Appeler', companyId: null, companyName: null, isOverdue: false, dueDay: 'aujourd’hui' },
       ],
     },
     { now, dismissed: none }
   )
   assert.equal(welcome.suggestions[0]!.label, 'Relancer ACME')
-  assert.match(welcome.suggestions[0]!.detail, /en retard/)
+  assert.equal(welcome.suggestions[0]!.detail, 'Relance prévue le dimanche 15 novembre (en retard)')
   assert.equal(welcome.suggestions[0]!.href, '/companies/c1')
   assert.equal(welcome.suggestions[1]!.label, 'Appeler')
   assert.equal(welcome.suggestions[1]!.detail, 'Relance prévue aujourd’hui')
   assert.equal(welcome.suggestions[1]!.href, '/reminders')
   assert.equal(welcome.summary, 'Vous avez 2 relances prévues. Voici ce que je vous propose :')
+})
+
+test('relance d’hier : « hier (en retard) » ; une relance du jour n’est jamais en retard (J8, J2)', () => {
+  const welcome = buildSophieWelcome(
+    {
+      ...empty,
+      dueReminders: [
+        { id: 'r1', title: 'Relancer B', companyId: 'c2', companyName: 'Beta', isOverdue: true, dueDay: 'hier' },
+        { id: 'r2', title: 'Relancer C', companyId: 'c3', companyName: 'Gamma', isOverdue: false, dueDay: 'aujourd’hui' },
+      ],
+    },
+    { now, dismissed: none }
+  )
+  assert.equal(welcome.suggestions[0]!.detail, 'Relance prévue hier (en retard)')
+  assert.equal(welcome.suggestions[1]!.detail, 'Relance prévue aujourd’hui')
 })
 
 test('sans réponse : seulement après 7 jours', () => {
@@ -82,9 +97,10 @@ test('« Ignorer » écarte la suggestion, la suivante prend sa place ; 4 au plu
     dueReminders: ['r1', 'r2', 'r3', 'r4', 'r5'].map((id) => ({
       id,
       title: id,
-      dueAt: '2026-11-17T08:00:00Z',
       companyId: null,
       companyName: null,
+      isOverdue: false,
+      dueDay: 'aujourd’hui',
     })),
   }
   assert.equal(buildSophieWelcome(facts, { now, dismissed: none }).suggestions.length, 4)

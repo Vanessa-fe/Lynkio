@@ -290,8 +290,11 @@ chacune mise en ligne et testée avant la suivante.
       J7, J11 ; J12 : les quatre pages sont « ƒ Dynamic » au build et envoient `private, no-cache, no-store` ;
       compteurs de l'accueil vérifiés (« 2 relances à faire, dont 1 en retard » : la relance de 9 h n'est plus en
       retard à 13 h 47)
-- [ ] C. Sophie : suggestions, résumé, outils (« que dois-je faire ? », « noter un échange ») ; redéploiement de
-      `sophie-chat`
+- [ ] C. Sophie : suggestions (app), résumé de la fiche et de l'accueil, outils (« que dois-je faire ? » : en retard
+      et 7 prochains jours par `days_until` ; « noter un échange » : relance du jour par `is_due`), tous par
+      `toOpenReminders`. Le résumé d'une fiche datait l'échéance en UTC (`slice(0, 10)`) : corrigé. Vrai test J8
+      (suggestions : « le lundi 30 novembre (en retard) », « hier (en retard) », « aujourd'hui ») réussi le 3/12 ;
+      J9 et J10 après redéploiement de `sophie-chat`, avec feu vert
 
 | # | Cas | Attendu | PR | Test |
 |---|---|---|---|---|
