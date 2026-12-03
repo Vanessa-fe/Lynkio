@@ -102,6 +102,25 @@ export type Database = MergeDeep<
         // Une seule des deux est donnée : la fiche existante OU la fiche à créer (00101) ; le générateur ne
         // sait pas qu'un paramètre de fonction peut être NULL
         create_prospect: { Args: { p_company_id: string | null; p_new_company: Json | null; p_contact: Json } }
+        // Recherche de prospects (00105) : le générateur dit toutes les colonnes remplies ; seules l'identifiant, le
+        // nom et la nature d'une fiche le sont toujours. Lue par toProspectMatches (services/prospect-read-rows.ts)
+        search_prospects: {
+          Args: { p_query?: string | null; p_stage_kinds?: PipelineStageKind[] | null; p_limit?: number }
+          Returns: {
+            company_id: string
+            name: string
+            kind: string
+            city: string | null
+            website: string | null
+            stage_name: string | null
+            stage_kind: string | null
+            engaged_at: string | null
+            last_interaction_at: string | null
+            next_reminder_on: string | null
+            matched_on: string | null
+            matched_contact: string | null
+          }[]
+        }
         set_sophie_preferences: { Args: { p_frequency: SophieFrequency; p_digest: boolean; p_email: boolean }; Returns: undefined }
         preview_my_retention: { Args: { p_months: number }; Returns: { companies: number; contacts: number }[] }
         purge_my_inactive_prospects: { Args: Record<string, never>; Returns: number }

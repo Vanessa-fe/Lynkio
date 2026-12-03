@@ -1,11 +1,17 @@
 import type { z } from 'zod'
 import { createReminderSchema, updateReminderSchema } from '@/lib/validations/reminder'
 import type { Database } from '@/types/database'
+import {
+  OPEN_REMINDER_COLUMNS,
+  toOpenReminders,
+  type OpenReminder,
+} from '../../../supabase/functions/_shared/open-reminders'
 import { ownsCompany } from './companies'
-import { fail, ok, validate, type Result, type ServiceContext } from './types'
+import { fail, ok, validate, type ReadContext, type Result, type ServiceContext } from './types'
 
-// Relances : création, report, clôture, suppression. Appelé par les écrans (src/lib/actions/reminders.ts),
-// par Sophie après confirmation, et demain par le serveur MCP (schedule_follow_up).
+// Relances : lecture des relances à faire, création, report, clôture, suppression. Appelé par les écrans
+// (src/lib/queries/reminders.ts, src/lib/actions/reminders.ts), par Sophie après confirmation, et par le serveur
+// MCP (list_follow_ups_due, get_prospect ; demain schedule_follow_up).
 
 type ReminderUpdate = Database['public']['Tables']['reminders']['Update']
 
@@ -19,6 +25,46 @@ const NOT_FOUND = 'Relance non trouvée'
 const COMPANY_NOT_FOUND = 'Entreprise non trouvée'
 
 const companies = (...ids: (string | null | undefined)[]) => [...new Set(ids.filter((id): id is string => !!id))]
+
+export type OpenRemindersFilter = {
+  // Relances d'une fiche
+  companyId?: string
+  // Du jour ou en retard (accueil)
+  dueOnly?: boolean
+  // Jusqu'à dans N jours, retards compris (0 : du jour et en retard)
+  withinDays?: number
+  // Rattachées à une fiche (pipeline)
+  withCompanyOnly?: boolean
+  limit?: number
+}
+
+/**
+ * Relances à faire, de la plus proche à la plus lointaine : seule requête sur la vue reminders_open, pour les
+ * écrans et le serveur MCP. « Du jour », « en retard » et les jours restants sont comptés par la base, dans le
+ * fuseau du compte ; les lignes passent par toOpenReminders (vérifiées et converties).
+ */
+export async function readOpenReminders(
+  { supabase, userId }: ReadContext,
+  filter: OpenRemindersFilter = {}
+): Promise<Result<OpenReminder[]>> {
+  let query = supabase
+    .from('reminders_open')
+    .select(OPEN_REMINDER_COLUMNS)
+    .eq('user_id', userId)
+    .order('due_at', { ascending: true })
+  if (filter.companyId) query = query.eq('company_id', filter.companyId)
+  if (filter.dueOnly) query = query.eq('is_due', true)
+  if (filter.withinDays !== undefined) query = query.lte('days_until', filter.withinDays)
+  if (filter.withCompanyOnly) query = query.filter('company_id', 'not.is', null)
+  if (filter.limit) query = query.limit(filter.limit)
+
+  const { data, error } = await query
+  if (error) {
+    console.error('Open reminders error:', error)
+    return fail('failed', 'Impossible de lire les relances')
+  }
+  return ok(toOpenReminders(data))
+}
 
 export async function createReminder(ctx: ServiceContext, input: CreateReminderData): Promise<Result<ReminderChange>> {
   const valid = validate(createReminderSchema, input)

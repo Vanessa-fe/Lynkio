@@ -340,9 +340,57 @@ chacune mise en ligne et testée avant la suivante.
         `WWW-Authenticate`, autre site 403, `/api/mcp-test`, `/api/mcp/x` et `/dashboard` → `/login` ; avec le jeton
         du Compte Test (script lancé par Vanessa), `initialize`, `tools/list` (`whoami`), `whoami` → Compte Test.
         Le premier essai avait échoué : la production n'avait pas reçu le code (voir la dette, « mise en ligne »)
-- [ ] 8 Lectures : `search_prospects`, `get_prospect`, `list_follow_ups_due` (`readOnlyHint: true`, `openWorldHint: false`)
+- [x] 8 Lectures : `search_prospects`, `get_prospect`, `list_follow_ups_due` (`readOnlyHint: true`, `openWorldHint: false`).
+      Décisions du 3/12 : coordonnées des personnes données, sauf pour une personne qui ne souhaite plus être
+      contactée (nom, fonction, « optedOut », aucune coordonnée) ; textes libres en extraits (sujet 200 caractères,
+      contenu d'un échange 300, notes de la fiche 1 000, coupés avec « … ») ; lecture des relances à un seul endroit
+      (`readOpenReminders`, écrans et MCP) ; `whoami` gardé.
+      - `src/lib/services/prospect-reads.ts` : `searchProspects` (fonction SQL de l'étape 6), `readProspect` (fiche,
+        20 personnes au plus, décideurs d'abord, 10 derniers échanges sans `system_event`, relances à faire).
+        « Fiche introuvable » pour une fiche inconnue comme pour celle d'un autre compte
+      - `src/lib/services/prospect-read-rows.ts` (pur, testé en node) : lignes vérifiées et converties, extraits,
+        personnes opposées sans coordonnées, nombres de relances (en retard, du jour, à venir)
+      - `src/lib/services/reminders.ts` : `readOpenReminders`, seule requête sur `reminders_open` ;
+        `getOpenReminders` (écrans) l'appelle
+      - `src/lib/mcp/format.ts` : réponse = données typées + leur copie JSON dans le texte ; erreur inattendue →
+        « Lecture impossible pour le moment » (détail dans les journaux, jamais les arguments). Outils dans
+        `src/lib/mcp/tools/` ; serveur 0.2.0, instructions : chercher avant de lire, ne jamais proposer de contacter
+        une personne opposée
+      - `src/types/database.ts` : colonnes de `search_prospects` qui peuvent être vides typées `| null`
+      - `scripts/jeton-test.mjs` : `--lectures` (3 fiches, la première lue, relances à 7 jours) et
+        `--outil <nom> ['<json>']` ; options vérifiées avant la question du mot de passe
+      - Vrais tests le 4/12 vers 0 h (heure de Paris), Compte Test, fiches d'essai créées puis supprimées : L1 à L19
+        réussis (tableau ci-dessous), en développement puis sur un build de production local. Non testé en vrai :
+        plus de 100 relances (`truncated`). L20 après la mise en ligne
+
+| # | Cas | Attendu | Test |
+|---|---|---|---|
+| L1 | Recherche par nom exact | la fiche en premier, « name » | réel |
+| L2 | Sans accents, sans forme juridique, en majuscules | la même fiche | réel |
+| L3 | Nom ou e-mail d'une personne | la fiche, « contact », le nom de la personne | node + réel |
+| L4 | SIREN (avec ou sans espaces) | la fiche, « registration » | réel |
+| L5 | Texte vide | la liste : en démarche d'abord ; limites 3, 10, 50 respectées | réel |
+| L6 | Filtre par nature d'étape | open, won, lost + excluded : seulement les fiches de ces étapes | réel |
+| L7 | Rien ne correspond, ou texte trop court (« SAS ») | liste vide, « Aucune fiche ne correspond », sans erreur | réel |
+| L8 | Entrée refusée (limite 0, 80 ou 2,5 ; texte de 201 caractères ; étape inconnue ; identifiant absent ou mal formé ; 31 jours ou -1) | erreur claire en français, rien n'est lu | réel |
+| L9 | Fiche complète | entreprise, étape, personnes (décideurs d'abord), 10 échanges sans `system_event`, relances en mots, lien | node + réel |
+| L10 | Personne opposée | nom, fonction, `optedOut`, aucune coordonnée | node + réel |
+| L11 | Fiche inconnue ou d'un autre compte | « Fiche introuvable » dans les deux cas | réel |
+| L12 | Relances par défaut | du jour et en retard ; « hier », « aujourd’hui » ; nombres justes | node + réel |
+| L13 | Relances à 7 et à 30 jours | le lundi 7 à 7 jours, pas le dimanche 13 ; les deux à 30 jours | réel |
+| L14 | Relance sans fiche | rendue, `prospect: null` | réel |
+| L15 | Textes longs | coupés à 200, 300 et 1 000 caractères avec « … », émojis entiers | node + réel |
+| L16 | Écrans des relances (lecture partagée) | accueil, Suivi et semaine, pipeline, fiche : mêmes relances et compteurs que la base | réel (développement et build de production) |
+| L17 | `tools/list` | 4 outils, lecture seule, schémas d'entrée et de sortie | réel |
+| L18 | Sans jeton, jeton illisible ; garde | 401 inchangé ; aucun `service_role` dans le code MCP | node + réel |
+| L19 | Types et build | vérification des types et build de production réussis | build |
+| L20 | En ligne | `--lectures` sur filonea.fr avec le Compte Test | réel, après mise en ligne |
+
+
 - [ ] 9 Écritures : `create_prospect` (`idempotentHint: true`, renvoie `alreadyExisted` et `matchedBy`),
-      `log_interaction`, `schedule_follow_up` (date `AAAA-MM-JJ`, 9 h Paris, renvoyée en toutes lettres)
+      `log_interaction`, `schedule_follow_up` (date `AAAA-MM-JJ`, 9 h Paris, renvoyée en toutes lettres).
+      À proposer avec la conception (noté le 3/12) : l'assistant doit connaître « aujourd'hui » dans le fuseau du
+      compte pour « programme une relance jeudi », sans que le serveur recalcule ce jour (fonction SQL ou `whoami`)
 - [ ] 10 Limite de débit (`hit_my_rate_limit`) ; journal `mcp_tool_calls` (outil, réussite, code d'erreur, durée,
       `client_id`, jamais les arguments) avec index `(user_id, created_at)` pour compter les appels par mois ;
       purge à 90 jours ; compte inactif refusé
@@ -418,6 +466,13 @@ chacune mise en ligne et testée avant la suivante.
   le script refuse la production si le dossier n'est pas sur `main`, a des fichiers suivis modifiés, est en retard
   ou en avance sur GitHub, ou si les dépendances datent d'avant `package-lock.json` ; il affiche le commit publié
   avant la question. `scripts/mettre-en-ligne.sh --verifier` fait les contrôles sans rien publier
+- « Dernier échange » d'une fiche (`last_interaction_at`) avancé par tout échange fait, y compris les événements de
+  Filonea (`system_event`, par exemple la note de chronologie d'une entrée en démarche) : trigger
+  `update_company_last_interaction` (00010). L'app, Sophie et `get_prospect` affichent donc parfois la date d'un
+  événement comme date du dernier échange (vu le 4/12, étape 8). Corriger = changer un trigger (change un comportement)
+- Journaux du serveur MCP : le SDK écrit « responseMode: 'json' drops mid-call notifications » à chaque appel
+  (avertissement sans effet, le gestionnaire étant créé à chaque requête). Bruit dans les journaux Netlify ; à
+  revoir avec le journal `mcp_tool_calls` (étape 10)
 - `ActionResult` redéfini dans 21 fichiers d'actions hors CRM (account, api-keys, auth, company-import,
   company-lookup, data-retention, feedback, icp, linkedin-sequences, message-style, offer, pipeline-settings,
   prospect-lists, prospection, signal-recommendation, signals, strategies, support, user-profile, whatsapp,

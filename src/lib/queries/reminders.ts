@@ -1,44 +1,25 @@
 import { createClient } from '@/lib/supabase/server'
 import type { ReminderWithRelations } from '@/types'
 import { getAuthUser } from '@/lib/supabase/auth'
-import {
-  OPEN_REMINDER_COLUMNS,
-  toOpenReminders,
-  type OpenReminder,
-} from '../../../supabase/functions/_shared/open-reminders'
+import { readOpenReminders, type OpenRemindersFilter } from '@/lib/services/reminders'
+import type { OpenReminder } from '../../../supabase/functions/_shared/open-reminders'
 
 // Relances, côté écrans. Les relances à faire passent toutes par la vue reminders_open (« du jour », « en
-// retard », jours restants : comptés par la base dans le fuseau du compte) et par toOpenReminders, la seule
-// lecture de ses lignes. L'historique (relances terminées) se lit dans la table.
+// retard », jours restants : comptés par la base dans le fuseau du compte), lue par un seul service
+// (readOpenReminders, partagé avec le serveur MCP). L'historique (relances terminées) se lit dans la table.
 
 /**
- * Relances à faire, de la plus proche à la plus lointaine.
+ * Relances à faire, de la plus proche à la plus lointaine (voir OpenRemindersFilter).
  * - dueOnly : seulement celles du jour ou en retard (accueil).
  * - withCompanyOnly : seulement celles rattachées à une fiche (pipeline).
+ * Une erreur de lecture donne une liste vide (journalisée par le service), comme avant.
  */
-export async function getOpenReminders(
-  options: { companyId?: string; dueOnly?: boolean; withCompanyOnly?: boolean; limit?: number } = {}
-): Promise<OpenReminder[]> {
+export async function getOpenReminders(filter: OpenRemindersFilter = {}): Promise<OpenReminder[]> {
   const user = await getAuthUser()
   if (!user) return []
   const supabase = await createClient()
-
-  let query = supabase
-    .from('reminders_open')
-    .select(OPEN_REMINDER_COLUMNS)
-    .eq('user_id', user.id)
-    .order('due_at', { ascending: true })
-  if (options.companyId) query = query.eq('company_id', options.companyId)
-  if (options.dueOnly) query = query.eq('is_due', true)
-  if (options.withCompanyOnly) query = query.filter('company_id', 'not.is', null)
-  if (options.limit) query = query.limit(options.limit)
-
-  const { data, error } = await query
-  if (error) {
-    console.error('Open reminders error:', error)
-    return []
-  }
-  return toOpenReminders(data)
+  const reminders = await readOpenReminders({ supabase, userId: user.id }, filter)
+  return reminders.ok ? reminders.data : []
 }
 
 /** Nombre de relances à faire : toutes, du jour ou en retard (due), ou seulement en retard (overdue) */
