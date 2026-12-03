@@ -1,5 +1,6 @@
 -- =====================================================================
--- Tests : lectures partagées (migration 00105 : fuseau du compte, reminders_open, search_prospects)
+-- Tests : lectures partagées (migrations 00105 : fuseau du compte, reminders_open, search_prospects ;
+-- 00106 : days_until)
 -- =====================================================================
 --
 -- Tout se passe dans une transaction ANNULÉE à la fin (ROLLBACK).
@@ -87,7 +88,8 @@ BEGIN
     ('00000000-0000-4000-8000-0000000000b4', v_a, NULL, 'V4 ce soir 23 h 30', (v_today + time '23:30') AT TIME ZONE 'Europe/Paris', NULL),
     ('00000000-0000-4000-8000-0000000000b5', v_a, NULL, 'V4 demain 0 h 30', (v_today + 1 + time '00:30') AT TIME ZONE 'Europe/Paris', NULL),
     ('00000000-0000-4000-8000-0000000000b6', v_a, NULL, 'V5 été', timestamptz '2026-07-01 23:30:00+02', NULL),
-    ('00000000-0000-4000-8000-0000000000b7', v_a, NULL, 'V6 terminée', now(), now());
+    ('00000000-0000-4000-8000-0000000000b7', v_a, NULL, 'V6 terminée', now(), now()),
+    ('00000000-0000-4000-8000-0000000000b9', v_a, NULL, 'J1 dans 7 jours', (v_today + 7 + time '10:00') AT TIME ZONE 'Europe/Paris', NULL);
 END;
 $$;
 
@@ -150,6 +152,20 @@ BEGIN
     RAISE EXCEPTION 'ÉCHEC V7 : relance sans fiche absente';
   END IF;
 
+  -- J1 (00106) : jours restants, dans le fuseau du compte ; « du jour » et « en retard » s'en déduisent
+  IF (SELECT array_agg(days_until ORDER BY title) FROM public.reminders_open
+       WHERE id IN ('00000000-0000-4000-8000-0000000000b1', '00000000-0000-4000-8000-0000000000b2',
+                    '00000000-0000-4000-8000-0000000000b3', '00000000-0000-4000-8000-0000000000b4',
+                    '00000000-0000-4000-8000-0000000000b5', '00000000-0000-4000-8000-0000000000b9'))
+     IS DISTINCT FROM ARRAY[7, 0, -1, 1, 0, 1] THEN
+    RAISE EXCEPTION 'ÉCHEC J1 : jours restants (J1 dans 7 jours, V1, V2, V3, V4 ce soir, V4 demain 0 h 30) : %',
+      (SELECT array_agg(title || '=' || days_until ORDER BY title) FROM public.reminders_open);
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.reminders_open
+              WHERE days_until <> due_on - v_today OR is_due <> (days_until <= 0) OR is_overdue <> (days_until < 0)) THEN
+    RAISE EXCEPTION 'ÉCHEC J1 : days_until, is_due et is_overdue ne disent pas la même chose';
+  END IF;
+
   -- V8 : A ne voit ni les relances de B ni celles de M
   IF EXISTS (SELECT 1 FROM public.reminders_open WHERE user_id <> '00000000-0000-4000-8000-0000000000e0') THEN
     RAISE EXCEPTION 'ÉCHEC V8 : A voit les relances d''un autre compte';
@@ -173,6 +189,10 @@ BEGIN
   END IF;
   SELECT * INTO v FROM public.reminders_open WHERE id = '00000000-0000-4000-8000-0000000000c2';
   IF v.is_due OR v.due_on <> v_mtl_today + 1 THEN RAISE EXCEPTION 'ÉCHEC V9 : relance de demain à Montréal déjà due pour M (%)', v; END IF;
+  IF (SELECT days_until FROM public.reminders_open WHERE id = '00000000-0000-4000-8000-0000000000c1') <> 0
+     OR (SELECT days_until FROM public.reminders_open WHERE id = '00000000-0000-4000-8000-0000000000c2') <> 1 THEN
+    RAISE EXCEPTION 'ÉCHEC J1 : jours restants à Montréal (0 ce soir, 1 demain)';
+  END IF;
   IF (SELECT count(*) FROM public.reminders_open) <> 2 THEN RAISE EXCEPTION 'ÉCHEC V9 : M voit d''autres relances que les siennes'; END IF;
 END;
 $$;

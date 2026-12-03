@@ -263,10 +263,43 @@ texte vide → la liste ; fuseau lu sur le profil et non figé sur Paris.
       Paris, heure d'été, et Montréal : même instant, aujourd'hui pour elle, demain à Paris), S1 à S10. S11 sur les
       vraies données du Compte Test (350 fiches, 377 personnes) : 24 à 27 ms par recherche (170 à 240 ms avant de
       calculer chaque clé une seule fois), 1 ms pour la vue
-- [ ] PR à part, juste après, avant l'étape 7 : les quatre calculs de « aujourd'hui » (accueil, résumé et outil
-      de Sophie, semaine des relances) passent par `reminders_open`
+- [ ] Juste après, avant l'étape 7 : « aujourd'hui » à un seul endroit (voir la section suivante)
 - [ ] (Facultatif, en fin de plan) Sophie cherche une fiche avec `search_prospects` (aujourd'hui `ilike` sur le
       nom seul, sensible aux accents)
+
+## Étape 6 bis — « Aujourd'hui » à un seul endroit (décidé le 3/12)
+
+Inventaire : onze écrans ou outils décidaient si une relance est « du jour » ou « en retard », de quatre façons
+(heure du serveur en UTC, minuit UTC et « plus de 12 h », `+01:00` écrit en dur, jour du navigateur), parfois deux
+sur le même écran. Décisions : « en retard » = prévue **un jour précédent** (une relance de 9 h reste « du jour »
+toute la journée) ; tout passe par `reminders_open`, dans le fuseau du compte ; colonne `days_until` dans la vue ;
+une seule fonction de lecture qui vérifie et convertit les lignes (pas de `!` sur les colonnes d'une vue). Trois PR,
+chacune mise en ligne et testée avant la suivante.
+
+- [x] A. Migration `00106` (additive, appliquée le 3/12 avec feu vert ; types régénérés) : `days_until` (0 aujourd'hui, -1 hier, 1 demain). Module partagé
+      `supabase/functions/_shared/open-reminders.ts` : `OPEN_REMINDER_COLUMNS`, `toOpenReminders` (seule lecture,
+      lignes illisibles écartées et signalées), `reminderTone`, `dueDayPhrase`, `formatDueOn`. Fonctions mortes de
+      `validations/reminder.ts` supprimées (`isReminderDueToday`, `isReminderDueThisWeek`, `getReminderUrgency` ;
+      `isReminderOverdue` partira en B avec son dernier lecteur). Tests : SQL J1 (jours restants à Paris et à
+      Montréal, cohérence avec `is_due` et `is_overdue`), node (lecture, tons, libellés)
+- [ ] B. Écrans de l'app : accueil (liste, compteurs, bandeau), liste des relances, semaine, pipeline
+- [ ] C. Sophie : suggestions, résumé, outils (« que dois-je faire ? », « noter un échange ») ; redéploiement de
+      `sophie-chat`
+
+| # | Cas | Attendu | PR | Test |
+|---|---|---|---|---|
+| J1 | `days_until` : hier, aujourd'hui, demain, dans 7 jours ; autour de minuit ; Montréal | -1, 0, 1, 7, fuseau du compte | A | SQL |
+| J2 | Relance d'aujourd'hui à 9 h, vue à 15 h | « du jour », pas « en retard », partout | A, B, C | node + réel |
+| J3 | Relance d'hier | « en retard » partout, même date | A, B, C | node + réel |
+| J4 | Accueil | liste et compteurs justes ; bandeau cohérent | B | réel |
+| J5 | Liste des relances | groupes justes ; « en retard » la veille ou avant ; filtres inchangés | B | réel |
+| J6 | Semaine | bons jours ; compteur « En retard » juste | B | réel |
+| J7 | Pipeline | « aujourd'hui / demain / En retard · date » ; ordre ; compteur | B | réel |
+| J8 | Suggestions de Sophie | « aujourd'hui », « hier (en retard) », « le … (en retard) » | C | node + réel |
+| J9 | Sophie, résumé et « que dois-je faire ? » | bons nombres ; 7 jours calendaires | C | réel |
+| J10 | Sophie, « noter un échange » | relance du jour proposée, été comme hiver | C | node + réel |
+| J11 | Relance terminée | nulle part à faire ; reste dans l'historique | B | réel |
+| J12 | Pages qui affichent des relances (accueil, Suivi, pipeline, fiche) | jamais servies depuis un cache d'un jour sur l'autre | B | vérification du rendu + réel |
 
 ## Étapes 7 à 10 — Serveur MCP (V1, JWT en Bearer)
 
@@ -333,6 +366,10 @@ texte vide → la liste ; fuseau lu sur le profil et non figé sur Paris.
 - Deux fuseaux par compte : `user_profiles.timezone` (relances, étape 6) et `prospection_settings.timezone`
   (heure des recherches planifiées). Tous deux `Europe/Paris` aujourd'hui ; à unifier (le planning lirait le
   profil) quand un écran permettra de choisir son fuseau
+- Fuseau d'affichage et de saisie encore figé sur Paris : `APP_TIME_ZONE` (heures affichées dans l'app),
+  `todayInParis` (dates validées par Sophie), `parisTime` (relances créées par Sophie à 9 h, échanges à midi). La
+  classification des relances suit le fuseau du compte depuis l'étape 6 bis ; l'affichage, non. Tous les comptes
+  sont à Paris le 3/12 ; à aligner sur `user_profiles.timezone` quand une utilisatrice hors d'Europe arrivera
 - `ActionResult` redéfini dans 21 fichiers d'actions hors CRM (account, api-keys, auth, company-import,
   company-lookup, data-retention, feedback, icp, linkedin-sequences, message-style, offer, pipeline-settings,
   prospect-lists, prospection, signal-recommendation, signals, strategies, support, user-profile, whatsapp,

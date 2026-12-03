@@ -2228,6 +2228,7 @@ export type Database = {
           company_name: string | null
           created_at: string | null
           created_via: string | null
+          days_until: number | null
           due_at: string | null
           due_on: string | null
           id: string | null
