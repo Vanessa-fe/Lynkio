@@ -276,7 +276,7 @@ toute la journée) ; tout passe par `reminders_open`, dans le fuseau du compte ;
 une seule fonction de lecture qui vérifie et convertit les lignes (pas de `!` sur les colonnes d'une vue). Trois PR,
 chacune mise en ligne et testée avant la suivante.
 
-- [ ] A. Migration `00106` (additive) : `days_until` (0 aujourd'hui, -1 hier, 1 demain). Module partagé
+- [x] A. Migration `00106` (additive, appliquée le 3/12 avec feu vert ; types régénérés) : `days_until` (0 aujourd'hui, -1 hier, 1 demain). Module partagé
       `supabase/functions/_shared/open-reminders.ts` : `OPEN_REMINDER_COLUMNS`, `toOpenReminders` (seule lecture,
       lignes illisibles écartées et signalées), `reminderTone`, `dueDayPhrase`, `formatDueOn`. Fonctions mortes de
       `validations/reminder.ts` supprimées (`isReminderDueToday`, `isReminderDueThisWeek`, `getReminderUrgency` ;
