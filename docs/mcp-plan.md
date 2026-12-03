@@ -258,7 +258,8 @@ texte vide → la liste ; fuseau lu sur le profil et non figé sur Paris.
 - [x] Fonction `search_prospects(p_query, p_stage_kinds, p_limit)` (*security invoker*, `search_path = ''`) : nom,
       site, SIREN/BCE, nom ou e-mail d'une personne ; classement nom identique > commence par > contient > site >
       personne, puis fiche en démarche, puis la plus active ; limite 1 à 50 (10 par défaut)
-- [x] Migration `00105` (additive). Tests SQL (`shared_reads.sql`) en répétition à blanc : V1 à V9 (dont minuit à
+- [x] Migration `00105` (additive), appliquée le 3/12 avec feu vert ; types régénérés. Tests SQL (`shared_reads.sql`)
+      en répétition à blanc puis sur la base en ligne : V1 à V9 (dont minuit à
       Paris, heure d'été, et Montréal : même instant, aujourd'hui pour elle, demain à Paris), S1 à S10. S11 sur les
       vraies données du Compte Test (350 fiches, 377 personnes) : 24 à 27 ms par recherche (170 à 240 ms avant de
       calculer chaque clé une seule fois), 1 ms pour la vue
