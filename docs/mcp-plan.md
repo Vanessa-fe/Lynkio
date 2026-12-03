@@ -7,6 +7,10 @@ du 2/12 ; les constats utiles sont repris ici.
 **Objectif** : les assistants des utilisatrices (Claude, ChatGPT…) lisent et écrivent dans leur CRM Filonea.
 Exemple : « ajoute cette mission dans Filonea et programme une relance jeudi ».
 
+**Heures** : toujours en heure de Paris (Europe/Paris), avec l'heure UTC entre parenthèses quand c'est utile.
+Attention : pg_cron, les journaux de Supabase et `net._http_response` comptent en UTC (une heure de moins en
+hiver, deux en été).
+
 ---
 
 ## 0. Décisions
@@ -208,10 +212,15 @@ d'environnement des fonctions (deux copies peuvent se désynchroniser ; changer 
       secret. `_shared/cron-auth.ts` : sans en-tête, refus sans interroger la base ; sinon 401 si faux
 - [x] Tests : SQL (S1 à S3, liste fermée, requête préparée avec le secret, tâches modifiées) en répétition à
       blanc sur la vraie base ; node (S4)
-- [ ] Mise en ligne, avec feu vert : migration `00102` d'abord (les fonctions en ligne ignorent l'en-tête), puis
-      redéploiement des deux fonctions depuis main
-- [ ] Vrais tests : S5 « lancer maintenant » (202 / 200), S6 sans secret ou faux → 401, S7 mode manuel sans jeton
-      → 401, S8 prochains passages horaires (:00 et :15)
+- [x] Mise en ligne le 3/12 (feu vert) : migration `00102` appliquée, puis `prospection-run` (v59) et
+      `sophie-email` (v10) redéployées depuis main. La tâche de 10 h 15 (9 h 15 UTC), passée entre les deux, a répondu 200 :
+      aucune coupure
+- [x] Vrais tests : S1 à S3 (tests SQL sur la base en ligne), S5 « lancer maintenant » (200 / 202), S6 sans secret
+      ou faux → 401, S7 mode manuel sans jeton → 401
+- [x] S8 : passages horaires du 3/12 à 11 h (prospection : 202) et 11 h 15 (e-mails : 200), heure de Paris
+      (10 h et 10 h 15 UTC). La vérification du secret a lieu avant toute réservation : 202 prouve que le secret
+      passe. Première recherche planifiée avec du travail réel : lundi 7/12 à 9 h
+- [x] Où est le secret et comment le changer sans coupure : [docs/secrets.md](secrets.md)
 
 ## Étape 5 — `source_url` et traçabilité
 
@@ -258,14 +267,8 @@ d'environnement des fonctions (deux copies peuvent se désynchroniser ; changer 
 - Politiques RLS de `reminders` (rôle `public`, `auth.uid()` non encapsulé)
 - Plusieurs actions s'appuient sur la RLS sans vérifier l'utilisatrice (`deleteCompanyInteraction`, `setCompanyContactOptOut`…) ; `updateCompanyContact` corrigé à l'étape 2
 - `service_role` dans `.env.local` alors que l'app ne la lit pas
-- **Sécurité, corrigée à l'étape 4 bis (en attente de mise en ligne)** : `prospection-run` (mode « scheduled ») et `sophie-email` sont déployées sans
-  vérification JWT et appelées par pg_cron **sans secret**. N'importe qui peut les appeler. Effet limité par
-  conception : elles ne traitent que le travail déjà arrivé à échéance, réservé de façon atomique
-  (`claim_due_prospection_runs`, `claim_sophie_emails`, exécutables par `service_role` seulement, vérifié le 2/12) :
-  un appel en trop avance au plus le travail prévu dans l'heure, sans recherche ni e-mail en plus. Reste le risque
-  d'appels répétés (quota d'invocations, coût). Correction proposée : secret partagé (Vault côté pg_cron, variable
-  d'environnement côté fonction, comparaison à temps constant) ; migration des jobs cron + redéploiement = change
-  un comportement
+- ~~**Sécurité** : `prospection-run` (mode « scheduled ») et `sophie-email` appelées par pg_cron sans secret~~ :
+  corrigé à l'étape 4 bis, en ligne le 3/12 (secret partagé gardé dans Vault, voir [docs/secrets.md](secrets.md))
 - `updateReminder` (action) n'est appelée par aucun écran : convertie en 4.1, à supprimer ou à utiliser
 - Formulaire « Ajouter une personne » et fenêtre « Rattacher » : l'indication « Entreprise déjà suivie » ne
   reconnaît que le nom exact, alors que le serveur applique la règle unique (« nouvelle test43 SARL » annoncée
