@@ -7,6 +7,9 @@
 //   node scripts/jeton-test.mjs                        → affiche le jeton (valable ≈ 1 h), pour un outil de test
 //   node scripts/jeton-test.mjs --appel <adresse MCP>  → appelle le serveur MCP (initialize, tools/list, whoami)
 //                                                        et affiche les réponses, sans afficher le jeton
+//   … --appel <adresse MCP> --lectures                 → les lectures (étape 8) : 3 fiches cherchées, la première
+//                                                        lue en entier, les relances des 7 prochains jours
+//   … --appel <adresse MCP> --outil <nom> ['<json>']   → appelle cet outil avec ces arguments (répétable)
 //   option --email <adresse>                           → évite la question de l'e-mail
 //
 // Lit NEXT_PUBLIC_SUPABASE_URL et NEXT_PUBLIC_SUPABASE_ANON_KEY (variables d'environnement, sinon .env.local du
@@ -73,39 +76,105 @@ async function rpcBody(response) {
   return text ? JSON.parse(text) : null
 }
 
-async function callMcp(endpoint, token) {
+/** Outils demandés par --outil <nom> ['<arguments JSON>'], dans l'ordre */
+function requestedTools() {
+  const calls = []
+  for (const [index, arg] of process.argv.entries()) {
+    if (arg !== '--outil') continue
+    const name = process.argv[index + 1]
+    if (!name || name.startsWith('--')) throw new Error('--outil attend un nom d’outil')
+    const raw = process.argv[index + 2]
+    let args = {}
+    if (raw && !raw.startsWith('--')) {
+      try {
+        args = JSON.parse(raw)
+      } catch {
+        throw new Error(`Arguments illisibles pour ${name} : il faut du JSON, entre apostrophes ('{"query":"…"}')`)
+      }
+    }
+    calls.push({ name, arguments: args })
+  }
+  return calls
+}
+
+/** Client MCP minimal : une requête JSON-RPC par appel, réponse affichée (jamais le jeton) */
+function mcpClient(endpoint, token) {
   const headers = {
     Authorization: `Bearer ${token}`,
     'Content-Type': 'application/json',
     Accept: 'application/json, text/event-stream',
     'MCP-Protocol-Version': '2025-06-18',
   }
-  const requests = [
-    { method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'jeton-test', version: '1.0.0' } } },
-    { method: 'tools/list', params: {} },
-    { method: 'tools/call', params: { name: 'whoami', arguments: {} } },
-  ]
-  for (const [index, request] of requests.entries()) {
+  let id = 0
+  async function request(method, params) {
     const response = await fetch(endpoint, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ jsonrpc: '2.0', id: index + 1, ...request }),
+      body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }),
     })
-    const body = await rpcBody(response)
-    console.log(`\n${request.method} → ${response.status}`)
-    console.log(JSON.stringify(body?.result ?? body, null, 2))
+    return { status: response.status, body: await rpcBody(response) }
   }
+  return {
+    async initialize() {
+      const { status, body } = await request('initialize', {
+        protocolVersion: '2025-06-18',
+        capabilities: {},
+        clientInfo: { name: 'jeton-test', version: '1.0.0' },
+      })
+      console.log(`\ninitialize → ${status}`)
+      console.log(JSON.stringify(body?.result?.serverInfo ?? body, null, 2))
+    },
+    async listTools() {
+      const { status, body } = await request('tools/list', {})
+      console.log(`\ntools/list → ${status}`)
+      const tools = body?.result?.tools
+      console.log(JSON.stringify(tools ? tools.map(({ name, annotations }) => ({ name, annotations })) : body, null, 2))
+    },
+    /** Appelle un outil, affiche ses données (ou son erreur) et les rend */
+    async callTool(name, args = {}) {
+      const { status, body } = await request('tools/call', { name, arguments: args })
+      const result = body?.result
+      console.log(`\n${name} ${JSON.stringify(args)} → ${status}${result?.isError ? ' (erreur de l’outil)' : ''}`)
+      const shown = result?.isError ? result.content?.[0]?.text : (result?.structuredContent ?? result ?? body)
+      console.log(typeof shown === 'string' ? shown : JSON.stringify(shown, null, 2))
+      return result?.isError ? null : result?.structuredContent
+    },
+  }
+}
+
+async function callMcp(endpoint, token, tools) {
+  const client = mcpClient(endpoint, token)
+  await client.initialize()
+
+  if (process.argv.includes('--lectures')) {
+    await client.listTools()
+    const found = await client.callTool('search_prospects', { limit: 3 })
+    const first = found?.prospects?.[0]
+    if (first) await client.callTool('get_prospect', { prospect_id: first.id })
+    await client.callTool('list_follow_ups_due', { within_days: 7 })
+    return
+  }
+
+  if (tools.length > 0) {
+    for (const tool of tools) await client.callTool(tool.name, tool.arguments)
+    return
+  }
+
+  await client.listTools()
+  await client.callTool('whoami')
 }
 
 async function main() {
   const config = publicConfig()
+  // Options lues avant le mot de passe : une erreur de saisie ne le fait pas taper pour rien
+  const endpoint = option('--appel')
+  const tools = requestedTools()
   const email = option('--email') || (await ask('E-mail du compte : '))
   const password = await ask('Mot de passe (ne s’affiche pas) : ', { hidden: true })
   const { token, expiresIn } = await signIn(config, email, password)
 
-  const endpoint = option('--appel')
   if (endpoint) {
-    await callMcp(endpoint, token)
+    await callMcp(endpoint, token, tools)
     return
   }
   process.stderr.write(`Jeton valable ${Math.round((expiresIn ?? 3600) / 60)} min :\n`)
