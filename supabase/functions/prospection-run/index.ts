@@ -3,12 +3,14 @@
 // Deux façons de l'appeler (POST, JSON) :
 // - { "mode": "manual" } depuis l'application (« Lancer maintenant »), avec le
 //   jeton de l'utilisateur connecté dans l'en-tête Authorization ;
-// - { "mode": "scheduled" } toutes les heures par pg_cron. Ce mode ne traite que
+// - { "mode": "scheduled" } toutes les heures par pg_cron, avec le secret partagé
+//   (en-tête x-cron-secret, voir _shared/cron-auth.ts). Ce mode ne traite que
 //   les plannings arrivés à échéance (réservés atomiquement par la base) : un
 //   appel en trop ne déclenche donc rien de plus que ce qui était prévu.
 //
 // La fonction est déployée sans vérification JWT par la passerelle
-// (voir config.toml) : le mode manuel vérifie lui-même le jeton.
+// (voir config.toml) : le mode manuel vérifie lui-même le jeton, le mode
+// planifié le secret partagé.
 //
 // Elle répond tout de suite (202) et poursuit le travail en arrière-plan : un
 // passage peut durer plus longtemps que ce qu'accepte l'hébergement de l'application.
@@ -16,6 +18,7 @@
 import { createClient } from '@supabase/supabase-js'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { runProspection, startRun } from './runner.ts'
+import { isScheduledCall } from '../_shared/cron-auth.ts'
 import { accountPlan, COUNTED_RUNS_FILTER, NO_ACCESS_MESSAGE, parisMidnight, PLAN_LIMITS, weeklyRunAvailableAt, type Plan } from '../_shared/plan.ts'
 
 // Fourni par le runtime Supabase : garde la fonction en vie après la réponse
@@ -105,6 +108,9 @@ Deno.serve(async (request) => {
   }
 
   if (body.mode === 'scheduled') {
+    // Seulement pg_cron : rien n'est réservé pour un appel sans le secret partagé
+    if (!(await isScheduledCall(admin, request))) return json({ error: 'Appel non autorisé' }, 401)
+
     const { data, error } = await admin.rpc('claim_due_prospection_runs', { p_limit: SCHEDULED_BATCH_SIZE })
 
     if (error) {

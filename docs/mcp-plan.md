@@ -196,11 +196,22 @@ Renvoie la fiche et la méthode : `registration`, `domain` ou `name`.
 Avant le serveur MCP : `prospection-run` (mode « scheduled ») et `sophie-email` sont appelées par pg_cron sans
 secret (voir la dette technique). Change un comportement : feu vert, appliqué et redéployé ensemble.
 
-- [ ] Secret rangé dans le coffre de Supabase (Vault), lu par les tâches pg_cron et envoyé dans un en-tête
-- [ ] Même secret en variable d'environnement des deux fonctions ; comparaison à temps constant ; refus sans lui
-- [ ] Migration des deux tâches pg_cron + redéploiement des deux fonctions, au même moment
-- [ ] Vrai test : un appel sans secret est refusé ; la tâche planifiée passe toujours (recherche du Compte Test,
-      e-mails en attente)
+Décision du 2/12 (conception validée) : le secret n'existe **que dans Vault**, pas de copie en variable
+d'environnement des fonctions (deux copies peuvent se désynchroniser ; changer le secret = un seul endroit).
+
+- [x] Secret généré par la base dans Vault (`cron_function_secret`, migration `00102`) : personne ne le voit, il
+      n'est pas dans le dépôt
+- [x] `call_scheduled_function` : seul endroit qui connaît l'adresse et ajoute l'en-tête `x-cron-secret` (liste
+      fermée : `prospection-run`, `sophie-email`) ; les deux tâches pg_cron l'appellent. « Lancer maintenant » =
+      la même ligne SQL
+- [x] `is_valid_cron_secret` (`service_role` seulement) compare les empreintes SHA-256 : la durée ne dit rien du
+      secret. `_shared/cron-auth.ts` : sans en-tête, refus sans interroger la base ; sinon 401 si faux
+- [x] Tests : SQL (S1 à S3, liste fermée, requête préparée avec le secret, tâches modifiées) en répétition à
+      blanc sur la vraie base ; node (S4)
+- [ ] Mise en ligne, avec feu vert : migration `00102` d'abord (les fonctions en ligne ignorent l'en-tête), puis
+      redéploiement des deux fonctions depuis main
+- [ ] Vrais tests : S5 « lancer maintenant » (202 / 200), S6 sans secret ou faux → 401, S7 mode manuel sans jeton
+      → 401, S8 prochains passages horaires (:00 et :15)
 
 ## Étape 5 — `source_url` et traçabilité
 
@@ -247,7 +258,7 @@ secret (voir la dette technique). Change un comportement : feu vert, appliqué e
 - Politiques RLS de `reminders` (rôle `public`, `auth.uid()` non encapsulé)
 - Plusieurs actions s'appuient sur la RLS sans vérifier l'utilisatrice (`deleteCompanyInteraction`, `setCompanyContactOptOut`…) ; `updateCompanyContact` corrigé à l'étape 2
 - `service_role` dans `.env.local` alors que l'app ne la lit pas
-- **Sécurité, planifiée à l'étape 4 bis** : `prospection-run` (mode « scheduled ») et `sophie-email` sont déployées sans
+- **Sécurité, corrigée à l'étape 4 bis (en attente de mise en ligne)** : `prospection-run` (mode « scheduled ») et `sophie-email` sont déployées sans
   vérification JWT et appelées par pg_cron **sans secret**. N'importe qui peut les appeler. Effet limité par
   conception : elles ne traitent que le travail déjà arrivé à échéance, réservé de façon atomique
   (`claim_due_prospection_runs`, `claim_sophie_emails`, exécutables par `service_role` seulement, vérifié le 2/12) :

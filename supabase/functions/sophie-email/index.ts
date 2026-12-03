@@ -1,8 +1,10 @@
 // Envoi par e-mail des alertes et bilans de Sophie (API transactionnelle de Brevo).
-// Appelée chaque heure par pg_cron (sophie-emails), ou à la main pour un test.
-// Sans jeton : elle n'envoie que les alertes en attente, une seule fois chacune
-// (réservées par claim_sophie_emails), donc un appel en trop n'envoie rien de plus.
+// Appelée chaque heure par pg_cron (sophie-emails), avec le secret partagé (en-tête x-cron-secret, voir
+// _shared/cron-auth.ts) ; pour un test, la même ligne SQL que la tâche :
+//   SELECT public.call_scheduled_function('sophie-email', '{}'::jsonb, 30000);
+// Elle n'envoie que les alertes en attente, une seule fois chacune (réservées par claim_sophie_emails).
 import { createClient } from '@supabase/supabase-js'
+import { isScheduledCall } from '../_shared/cron-auth.ts'
 import { renderAlertEmail, type AlertRow } from './email.ts'
 
 const SENDER = Deno.env.get('BREVO_FROM_EMAIL') || 'contact@filonea.fr'
@@ -27,11 +29,14 @@ async function send(apiKey: string, to: string, all: Row[]): Promise<boolean> {
   return response.ok
 }
 
-Deno.serve(async () => {
+Deno.serve(async (request) => {
+  const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
+  // Seulement pg_cron : rien n'est réservé ni envoyé pour un appel sans le secret partagé
+  if (!(await isScheduledCall(admin, request))) return Response.json({ error: 'Appel non autorisé' }, { status: 401 })
+
   const apiKey = Deno.env.get('BREVO_API_KEY')
   // Sans clé, rien n'est réservé : les alertes attendent que la clé soit ajoutée
   if (!apiKey) return Response.json({ error: 'BREVO_API_KEY manquante' }, { status: 500 })
-  const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!)
   const { data, error } = await admin.rpc('claim_sophie_emails')
   if (error) return Response.json({ error: error.message }, { status: 500 })
 
