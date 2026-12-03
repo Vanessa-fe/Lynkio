@@ -112,19 +112,27 @@ export function reminderTone(daysUntil: number): ReminderTone {
 const FORMATS = {
   // « lundi 8 décembre »
   long: { weekday: 'long', day: 'numeric', month: 'long' },
+  // « lundi 8 »
+  weekday: { weekday: 'long', day: 'numeric' },
   // « 8 décembre »
   medium: { day: 'numeric', month: 'long' },
   // « 8 déc. »
   short: { day: 'numeric', month: 'short' },
 } as const satisfies Record<string, Intl.DateTimeFormatOptions>
 
+/** Année, mois, jour d'un jour AAAA-MM-JJ (déjà vérifié par toOpenReminder ou produit par shiftDay) */
+function dayParts(day: string): { year: number; month: number; date: number } {
+  const [year = 1970, month = 1, date = 1] = day.split('-').map(Number)
+  return { year, month, date }
+}
+
 /**
  * Un jour (AAAA-MM-JJ) en mots. C'est un jour du calendrier, pas un instant : il s'affiche tel quel, sans
  * conversion de fuseau.
  */
 export function formatDueOn(dueOn: string, style: keyof typeof FORMATS = 'long'): string {
-  const [year, month, day] = dueOn.split('-').map(Number)
-  return new Intl.DateTimeFormat('fr-FR', { ...FORMATS[style], timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, day)))
+  const { year, month, date } = dayParts(dueOn)
+  return new Intl.DateTimeFormat('fr-FR', { ...FORMATS[style], timeZone: 'UTC' }).format(new Date(Date.UTC(year, month - 1, date)))
 }
 
 /** « aujourd’hui », « demain », « hier », sinon « le lundi 8 décembre » (ou « le 8 déc. » en court) */
@@ -133,4 +141,19 @@ export function dueDayPhrase(reminder: Pick<OpenReminder, 'daysUntil' | 'dueOn'>
   if (reminder.daysUntil === 1) return 'demain'
   if (reminder.daysUntil === -1) return 'hier'
   return `le ${formatDueOn(reminder.dueOn, style)}`
+}
+
+/** Le jour décalé de n jours (AAAA-MM-JJ), sans fuseau : « 2026-12-31 » + 1 = « 2027-01-01 » */
+export function shiftDay(day: string, days: number): string {
+  const { year, month, date } = dayParts(day)
+  return new Date(Date.UTC(year, month - 1, date + days)).toISOString().slice(0, 10)
+}
+
+/**
+ * Aujourd'hui (AAAA-MM-JJ) dans le fuseau du compte, tel que la base l'a compté pour ces relances (jour de
+ * l'échéance moins les jours restants). null sans relance : l'écran prend alors son propre jour d'affichage.
+ */
+export function todayOf(reminders: readonly Pick<OpenReminder, 'dueOn' | 'daysUntil'>[]): string | null {
+  const first = reminders[0]
+  return first ? shiftDay(first.dueOn, -first.daysUntil) : null
 }

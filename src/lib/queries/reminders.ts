@@ -1,102 +1,93 @@
 import { createClient } from '@/lib/supabase/server'
-import type { ReminderPriority, ReminderWithRelations } from '@/types'
+import type { ReminderWithRelations } from '@/types'
 import { getAuthUser } from '@/lib/supabase/auth'
+import {
+  OPEN_REMINDER_COLUMNS,
+  toOpenReminders,
+  type OpenReminder,
+} from '../../../supabase/functions/_shared/open-reminders'
 
-const REMINDER_SELECT = `
-  *,
-  company:companies(id, name)
-`
-
-export async function getReminders(options?: {
-  limit?: number
-  offset?: number
-  companyId?: string
-  priority?: ReminderPriority
-  includeCompleted?: boolean
-  // Historique : seulement les relances terminées (la liste les trie, les plus récentes d'abord)
-  onlyCompleted?: boolean
-}): Promise<ReminderWithRelations[]> {
-  const supabase = await createClient()
-
-  const user = await getAuthUser()
-
-  if (!user) {
-    return []
-  }
-
-  let query = supabase
-    .from('reminders')
-    .select(REMINDER_SELECT)
-    .eq('user_id', user.id)
-    .order('due_at', { ascending: true })
-
-  // Filtres
-  if (options?.companyId) {
-    query = query.eq('company_id', options.companyId)
-  }
-
-  if (options?.priority) {
-    query = query.eq('priority', options.priority)
-  }
-
-  if (options?.onlyCompleted) {
-    query = query.filter('completed_at', 'not.is', null)
-  } else if (!options?.includeCompleted) {
-    query = query.is('completed_at', null)
-  }
-
-  // Pagination
-  if (options?.limit) {
-    query = query.limit(options.limit)
-  }
-
-  if (options?.offset) {
-    query = query.range(options.offset, options.offset + (options.limit ?? 10) - 1)
-  }
-
-  const { data, error } = await query
-
-  if (error) {
-    console.error('Error fetching reminders:', error)
-    return []
-  }
-
-  return (data || []) as ReminderWithRelations[]
-}
+// Relances, côté écrans. Les relances à faire passent toutes par la vue reminders_open (« du jour », « en
+// retard », jours restants : comptés par la base dans le fuseau du compte) et par toOpenReminders, la seule
+// lecture de ses lignes. L'historique (relances terminées) se lit dans la table.
 
 /**
- * Relances d'une entreprise, terminées comprises (la fiche montre l'historique)
+ * Relances à faire, de la plus proche à la plus lointaine.
+ * - dueOnly : seulement celles du jour ou en retard (accueil).
+ * - withCompanyOnly : seulement celles rattachées à une fiche (pipeline).
  */
-export async function getCompanyReminders(companyId: string): Promise<ReminderWithRelations[]> {
-  return getReminders({ companyId, includeCompleted: true })
-}
-
-export async function getRemindersCount(options?: {
-  priority?: ReminderPriority
-  includeCompleted?: boolean
-}): Promise<number> {
+export async function getOpenReminders(
+  options: { companyId?: string; dueOnly?: boolean; withCompanyOnly?: boolean; limit?: number } = {}
+): Promise<OpenReminder[]> {
+  const user = await getAuthUser()
+  if (!user) return []
   const supabase = await createClient()
 
-  const user = await getAuthUser()
+  let query = supabase
+    .from('reminders_open')
+    .select(OPEN_REMINDER_COLUMNS)
+    .eq('user_id', user.id)
+    .order('due_at', { ascending: true })
+  if (options.companyId) query = query.eq('company_id', options.companyId)
+  if (options.dueOnly) query = query.eq('is_due', true)
+  if (options.withCompanyOnly) query = query.filter('company_id', 'not.is', null)
+  if (options.limit) query = query.limit(options.limit)
 
-  if (!user) {
-    return 0
+  const { data, error } = await query
+  if (error) {
+    console.error('Open reminders error:', error)
+    return []
   }
+  return toOpenReminders(data)
+}
+
+/** Nombre de relances à faire : toutes, du jour ou en retard (due), ou seulement en retard (overdue) */
+export async function countOpenReminders(filter: 'all' | 'due' | 'overdue' = 'all'): Promise<number> {
+  const user = await getAuthUser()
+  if (!user) return 0
+  const supabase = await createClient()
+
+  let query = supabase.from('reminders_open').select('id', { count: 'exact', head: true }).eq('user_id', user.id)
+  if (filter === 'due') query = query.eq('is_due', true)
+  if (filter === 'overdue') query = query.eq('is_overdue', true)
+
+  const { count, error } = await query
+  if (error) console.error('Open reminders count error:', error)
+  return count ?? 0
+}
+
+/** Historique : relances terminées, les plus récentes d'abord */
+export async function getCompletedReminders(
+  options: { companyId?: string; limit?: number } = {}
+): Promise<ReminderWithRelations[]> {
+  const user = await getAuthUser()
+  if (!user) return []
+  const supabase = await createClient()
 
   let query = supabase
     .from('reminders')
-    .select('*', { count: 'exact', head: true })
+    .select('*, company:companies(id, name)')
     .eq('user_id', user.id)
+    .not('completed_at', 'is', null)
+    .order('completed_at', { ascending: false })
+  if (options.companyId) query = query.eq('company_id', options.companyId)
+  if (options.limit) query = query.limit(options.limit)
 
-  if (options?.priority) {
-    query = query.eq('priority', options.priority)
+  const { data, error } = await query
+  if (error) {
+    console.error('Completed reminders error:', error)
+    return []
   }
+  return (data ?? []) as ReminderWithRelations[]
+}
 
-  if (!options?.includeCompleted) {
-    query = query.is('completed_at', null)
-  }
-
-  const { count } = await query
-
-  return count ?? 0
+/** Relances d'une fiche : à faire, et l'historique (la fiche le montre) */
+export async function getCompanyReminders(
+  companyId: string
+): Promise<{ open: OpenReminder[]; completed: ReminderWithRelations[] }> {
+  const [open, completed] = await Promise.all([
+    getOpenReminders({ companyId }),
+    getCompletedReminders({ companyId }),
+  ])
+  return { open, completed }
 }

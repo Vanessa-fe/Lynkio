@@ -9,20 +9,21 @@ import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { completeReminder } from '@/lib/actions/reminders'
 import { useToast } from '@/lib/hooks/use-toast'
-import type { ReminderWithRelations } from '@/types'
-import { formatDate, isSameParisDay } from '@/lib/utils/dates'
+import { formatDate } from '@/lib/utils/dates'
+import { formatDueOn, type OpenReminder } from '../../../supabase/functions/_shared/open-reminders'
 
-function reminderTarget(reminder: ReminderWithRelations): { href: string; label: string } | null {
-  if (reminder.company) return { href: `/companies/${reminder.company.id}`, label: reminder.company.name }
+function reminderTarget(reminder: OpenReminder): { href: string; label: string } | null {
+  if (reminder.companyId) return { href: `/companies/${reminder.companyId}`, label: reminder.companyName ?? 'Fiche' }
   return null
 }
 
-export function TodayReminders({ reminders }: { reminders: ReminderWithRelations[] }) {
+/** Relances du jour ou en retard, classées par la base (vue reminders_open, fuseau du compte) */
+export function TodayReminders({ reminders }: { reminders: OpenReminder[] }) {
   const router = useRouter()
   const { toast } = useToast()
   const [completingId, setCompletingId] = useState<string | null>(null)
 
-  const handleComplete = async (reminder: ReminderWithRelations) => {
+  const handleComplete = async (reminder: OpenReminder) => {
     setCompletingId(reminder.id)
     const result = await completeReminder(reminder.id)
     setCompletingId(null)
@@ -56,8 +57,7 @@ export function TodayReminders({ reminders }: { reminders: ReminderWithRelations
         ) : (
           <ul className="divide-y">
             {reminders.map((reminder) => {
-              const due = new Date(reminder.due_at)
-              const overdue = !isSameParisDay(due, new Date()) && due < new Date()
+              const overdue = reminder.isOverdue
               const target = reminderTarget(reminder)
 
               return (
@@ -82,8 +82,8 @@ export function TodayReminders({ reminders }: { reminders: ReminderWithRelations
                       )}
                       <span className={overdue ? 'text-destructive font-medium' : undefined}>
                         {overdue
-                          ? `En retard depuis le ${formatDate(due, 'd MMMM')}`
-                          : `Aujourd'hui à ${formatDate(due, 'HH:mm')}`}
+                          ? `En retard depuis le ${formatDueOn(reminder.dueOn, 'medium')}`
+                          : `Aujourd'hui à ${formatDate(reminder.dueAt, 'HH:mm')}`}
                       </span>
                     </p>
                   </div>
