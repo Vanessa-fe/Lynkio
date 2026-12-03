@@ -334,8 +334,12 @@ chacune mise en ligne et testée avant la suivante.
         mention de `service_role` dans le code MCP). Vrais tests en local le 3/12 : M1 (401 sans jeton), M2 (jetons
         illisibles et signature falsifiée : 401), M3 (clé publique : 401), M4 (`initialize`, `tools/list`, `whoami`
         → Compte Test), M5 (`/api/mcp` non redirigée), M6 (`/dashboard`, `/api/mcp-test`, `/api/mcp/x` →
-        `/login`), M7 (GET / DELETE 405, POST non JSON 415), M8 (autre site 403, filonea.fr passe). M10 (en ligne)
-        après mise en ligne. Pour le protocole 2025-06-18, le SDK répond en flux (`text/event-stream`, un message)
+        `/login`), M7 (GET / DELETE 405, POST non JSON 415), M8 (autre site 403, filonea.fr passe). Pour le
+        protocole 2025-06-18, le SDK répond en flux (`text/event-stream`, un message)
+      - M10 en ligne le 3/12, après la mise en ligne de 23 h 19 (heure de Paris) : sans jeton, 401 et
+        `WWW-Authenticate`, autre site 403, `/api/mcp-test`, `/api/mcp/x` et `/dashboard` → `/login` ; avec le jeton
+        du Compte Test (script lancé par Vanessa), `initialize`, `tools/list` (`whoami`), `whoami` → Compte Test.
+        Le premier essai avait échoué : la production n'avait pas reçu le code (voir la dette, « mise en ligne »)
 - [ ] 8 Lectures : `search_prospects`, `get_prospect`, `list_follow_ups_due` (`readOnlyHint: true`, `openWorldHint: false`)
 - [ ] 9 Écritures : `create_prospect` (`idempotentHint: true`, renvoie `alreadyExisted` et `matchedBy`),
       `log_interaction`, `schedule_follow_up` (date `AAAA-MM-JJ`, 9 h Paris, renvoyée en toutes lettres)
@@ -407,6 +411,13 @@ chacune mise en ligne et testée avant la suivante.
   (terminées comprises), « 6 trouvées sur 5 ». Déjà le cas avant l'étape 6 bis
 - `npm audit` (vu le 3/12, avant l'étape 7, sans lien avec le SDK MCP) : `cross-spawn` (critique, Windows
   seulement), `ws` (haute), `dompurify` (moyenne). `npm audit fix` les corrige ; à faire dans une PR à part
+- ~~Mise en ligne depuis un dossier pas à jour~~ : `scripts/mettre-en-ligne.sh` construit le site avec le code du
+  dossier de ce Mac. Le 3/12, ce dossier était resté sur la PR #204 (dernier `git pull` le 2/12 vers 14 h, heure de
+  Paris) : le code de l'app des PR #205 à #223 n'avait jamais été publié (les migrations et les fonctions Supabase,
+  elles, l'étaient). Rattrapé le 3/12 à 23 h 19 (`git pull --ff-only`, `npm ci`, mise en ligne). Corrigé ensuite :
+  le script refuse la production si le dossier n'est pas sur `main`, a des fichiers suivis modifiés, est en retard
+  ou en avance sur GitHub, ou si les dépendances datent d'avant `package-lock.json` ; il affiche le commit publié
+  avant la question. `scripts/mettre-en-ligne.sh --verifier` fait les contrôles sans rien publier
 - `ActionResult` redéfini dans 21 fichiers d'actions hors CRM (account, api-keys, auth, company-import,
   company-lookup, data-retention, feedback, icp, linkedin-sequences, message-style, offer, pipeline-settings,
   prospect-lists, prospection, signal-recommendation, signals, strategies, support, user-profile, whatsapp,
