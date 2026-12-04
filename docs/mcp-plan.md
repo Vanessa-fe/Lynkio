@@ -703,7 +703,7 @@ ligne. Une seule PR pour O1.
 - [x] O2 (en ligne le 4/12, PR #243 ; 00112 appliquée en production le 4/12) Page `/oauth/consent` + « Paramètres > Assistants connectés » (liste et révocation), plan détaillé ci-dessous. À prendre en compte :
       un jeton reste valable jusqu'à son expiration (≈ 1 h), même après déconnexion ou révocation (vérification de
       signature sans appel réseau, étape 7)
-- [ ] O3 Métadonnées RFC 9728 pour `https://filonea.fr/api/mcp` (plan validé le 4/12, PR en cours ; plan détaillé ci-dessous)
+- [ ] O3 Métadonnées RFC 9728 pour `https://filonea.fr/api/mcp` (PR #245, fusionnée le 4/12 ; plan détaillé ci-dessous)
 - [ ] O4 Réglages Supabase (Vanessa) : OAuth Server, Authorization Path `/oauth/consent`, DCR
 - [ ] O5 Test dans Claude avec le Compte Test, après mise en ligne
 
@@ -910,8 +910,12 @@ Aucun risque à la mise en ligne : sans serveur OAuth activé (O4), les métadon
 - Vérifié avec `next dev` (port 3100, sans base) : cas 1 (200, CORS, cache 1 h), 2 (204), 3 (405), 4 (`Host:
   evil.example` sans effet), 5 et 6 (401 avec `resource_metadata`), 10 (pas de renvoi vers `/login`) ; la racine
   `/.well-known/oauth-protected-resource` répond 404, comme voulu.
-- `scripts/integration/metadata-checks.mjs` ajouté à `npm run test:integration` (cas 2 à 8, dont la fiche du
-  serveur OAuth local et son `issuer`). Pas lancé dans le cloud (pas de Docker) : à lancer sur le Mac avant fusion.
+- `npm run test:integration` OK sur le Mac de Vanessa le 4/12 à 23 h 43 (22 h 43 UTC), avec
+  `scripts/integration/metadata-checks.mjs` (cas 2 à 8). Fiche du serveur OAuth local : `issuer` identique à celui
+  publié ; en local, la passerelle (Kong) ne sert pas les adresses à la racine (`/.well-known/…/auth/v1` → 404), mais
+  `/auth/v1/.well-known/openid-configuration` (3e adresse de la spec) répond : un client MCP la trouve quand même.
+  Portées annoncées : `openid profile email phone offline_access` ; `authorization_response_iss_parameter_supported`
+  non annoncé. À vérifier en ligne après O4 : les adresses à la racine de `supabase.co`.
 
 ## Dette technique repérée (non corrigée sauf mention)
 
