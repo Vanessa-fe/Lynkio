@@ -122,7 +122,12 @@ appliquées avec feu vert.
 - 00111 **appliquée en production le 4/12** (feu vert de Vanessa) : empreintes des 64 règles et des fonctions
   identiques à la base locale testée ; `oauth_hardening.sql` réussi en ligne (transaction annulée, aucune trace) ;
   l'app en ligne fonctionne pour le Compte Test (fiches, compteurs).
-- Reste à mettre en ligne (ton OK à chaque fois) : 2) code Next (toi) ; 3) redéploiement des 12 fonctions Edge.
+- PR #236 fusionnée le 4/12 à 17 h 12 (16 h 12 UTC) ; code Next mis en ligne par Vanessa. Vérifié en ligne le 4/12 :
+  tableau de bord ouvert avec une session normale, `/api/mcp` répond (`whoami` et `search_prospects` en 200, sans
+  écriture).
+- Reste : redéploiement des 12 fonctions Edge (ton OK au moment de le faire). Le refus d'un vrai jeton OAuth en
+  production (base, fonctions Edge, cookie, API Auth) ne pourra être vérifié qu'en O5, une fois le serveur OAuth
+  activé (O4).
   Aucun jeton OAuth n'existe avant O4, donc l'ordre est sans risque.
 - Ensuite : O2 (page `/oauth/consent` et « Assistants connectés »).
 
