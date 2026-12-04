@@ -4,8 +4,17 @@
 
 import type { z } from 'zod'
 import type { personSchema } from '@/lib/validations/company'
+import type { Database } from '@/types/database'
 
 export type ValidPerson = z.output<typeof personSchema>
+
+/**
+ * Ce qu'un assistant (MCP) sait en plus du nom de la nouvelle fiche, déjà converti en colonnes par companyColumns
+ * (le seul endroit où un champ d'entreprise devient une colonne)
+ */
+export type NewCompanyDetails = Partial<
+  Pick<Database['public']['Tables']['companies']['Insert'], 'website' | 'registration_id' | 'city' | 'postal_code' | 'sector' | 'notes'>
+>
 
 /**
  * Fiche créée avec la personne (nouvelle entreprise, ou fiche de la personne seule).
@@ -13,14 +22,17 @@ export type ValidPerson = z.output<typeof personSchema>
  *   LinkedIn trouvé par Sophie (une découverte comme les autres).
  * - Trouvée par Sophie dans un post : origine « detector » ; sinon celle de la porte d'entrée (« manual », ou
  *   « mcp » pour un assistant IA, décidée par le service).
+ * - Site, SIREN, ville, code postal, activité, notes : seulement ceux qu'un assistant a donnés (details) ; ils ne
+ *   remplacent jamais le nom, la provenance, l'étape ni la démarche.
  */
 export function newProspectCompany(
   person: ValidPerson,
-  context: { origin: 'manual' | 'mcp'; stageId: string | null; sourceId: string | null; now: Date }
+  context: { origin: 'manual' | 'mcp'; stageId: string | null; sourceId: string | null; now: Date; details?: NewCompanyDetails }
 ) {
   const isIndividual = person.companyMode === 'none'
   const discovery = person.startProspecting === false || person.origin === 'linkedin_post'
   return {
+    ...context.details,
     origin: person.origin === 'linkedin_post' ? 'detector' : context.origin,
     kind: isIndividual ? 'individual' : 'organization',
     name: isIndividual ? [person.firstName, person.lastName].filter(Boolean).join(' ') : (person.companyName ?? ''),

@@ -1,6 +1,6 @@
 -- =====================================================================
 -- Tests : ajout d'une personne en une seule transaction (migration 00101 : create_prospect,
--- attach_individual_to_new_company)
+-- attach_individual_to_new_company ; 00108 : colonnes de la fiche créée, tests 8 à 10)
 -- =====================================================================
 --
 -- Tout se passe dans une transaction ANNULÉE à la fin (ROLLBACK).
@@ -113,6 +113,61 @@ BEGIN
   IF (SELECT count(*) FROM public.companies WHERE user_id = v_a) <> v_count
      OR EXISTS (SELECT 1 FROM public.companies WHERE name = 'Entreprise Orpheline') THEN
     RAISE EXCEPTION 'ÉCHEC 7 : l''entreprise créée est restée alors que le rattachement a échoué';
+  END IF;
+END;
+$$;
+
+-- ---------------------------------------------------------------------------------------------------------
+-- 00108 : la fiche créée avec la personne garde son site, son SIREN, sa ville, son activité, ses notes
+-- ---------------------------------------------------------------------------------------------------------
+DO $$
+DECLARE
+  v_a CONSTANT uuid := '00000000-0000-4000-8000-0000000000b0';
+  v_result record;
+  v_company record;
+  v_count integer;
+BEGIN
+  -- 8. (P3) Fiche complète + personne, en une écriture ; le domaine du site est calculé par la base
+  SELECT * INTO v_result FROM public.create_prospect(NULL,
+    jsonb_build_object('name', 'Atelier Mission', 'origin', 'mcp', 'website', 'https://www.atelier-mission.example/contact',
+                       'registration_id', '552100554', 'city', 'Lille', 'postal_code', '59000',
+                       'sector', 'Agence web', 'notes', 'Mission repérée : refonte du site'),
+    jsonb_build_object('first_name', 'Mia', 'last_name', 'Mission', 'data_source', 'mcp'));
+  SELECT website, website_domain, registration_id, city, postal_code, sector, notes, origin INTO v_company
+    FROM public.companies WHERE id = v_result.company_id;
+  IF NOT v_result.company_created OR v_company.website <> 'https://www.atelier-mission.example/contact'
+     OR v_company.website_domain <> 'atelier-mission.example' OR v_company.registration_id <> '552100554'
+     OR v_company.city <> 'Lille' OR v_company.postal_code <> '59000' OR v_company.sector <> 'Agence web'
+     OR v_company.notes <> 'Mission repérée : refonte du site' OR v_company.origin <> 'mcp' THEN
+    RAISE EXCEPTION 'ÉCHEC 8 : colonnes de la fiche mal écrites (%)', v_company;
+  END IF;
+
+  -- 9. (P9) Sans ces champs (« Nouvelle personne » dans l'app) : ils restent vides, comme avant
+  SELECT * INTO v_result FROM public.create_prospect(NULL, jsonb_build_object('name', 'Fiche Simple'),
+    jsonb_build_object('first_name', 'Sam'));
+  SELECT website, registration_id, city, postal_code, sector, notes INTO v_company FROM public.companies WHERE id = v_result.company_id;
+  IF v_company.website IS NOT NULL OR v_company.registration_id IS NOT NULL OR v_company.city IS NOT NULL
+     OR v_company.postal_code IS NOT NULL OR v_company.sector IS NOT NULL OR v_company.notes IS NOT NULL THEN
+    RAISE EXCEPTION 'ÉCHEC 9 : une fiche sans ces champs n''est plus vide (%)', v_company;
+  END IF;
+
+  -- 10. Site ou SIREN déjà suivis : 23505 et RIEN n'est créé (ni fiche, ni personne)
+  SELECT count(*) INTO v_count FROM public.company_contacts WHERE user_id = v_a;
+  BEGIN
+    PERFORM public.create_prospect(NULL, jsonb_build_object('name', 'Copie Mission', 'website', 'atelier-mission.example'),
+      jsonb_build_object('first_name', 'Copie'));
+    RAISE EXCEPTION 'ÉCHEC 10 : site déjà suivi accepté';
+  EXCEPTION WHEN unique_violation THEN NULL;
+  END;
+  BEGIN
+    PERFORM public.create_prospect(NULL, jsonb_build_object('name', 'Copie Mission 2', 'registration_id', '552100554'),
+      jsonb_build_object('first_name', 'Copie'));
+    RAISE EXCEPTION 'ÉCHEC 10 : SIREN déjà suivi accepté';
+  EXCEPTION WHEN unique_violation THEN NULL;
+  END;
+  IF EXISTS (SELECT 1 FROM public.companies WHERE name LIKE 'Copie Mission%')
+     OR (SELECT count(*) FROM public.company_contacts WHERE user_id = v_a) <> v_count THEN
+    RAISE EXCEPTION 'ÉCHEC 10 : une fiche ou une personne est restée après le refus';
   END IF;
 END;
 $$;

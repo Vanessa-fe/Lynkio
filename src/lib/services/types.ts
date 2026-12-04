@@ -49,11 +49,15 @@ export type ServiceErrorCode =
   | 'opted_out' // la personne ne souhaite plus être contactée
   | 'failed' // erreur inattendue de la base
 
+/** Comment une personne déjà suivie a été reconnue : son e-mail, son profil LinkedIn, son nom dans la fiche (MCP) */
+export type PersonMatchedBy = 'email' | 'linkedin' | 'same_name'
+
 export type ServiceError = {
   code: ServiceErrorCode
   message: string
-  // Doublon : la fiche où se trouve déjà l'entreprise ou la personne (« voir sa fiche »)
-  existing?: { companyId: string }
+  // Doublon : la fiche où se trouve déjà l'entreprise ou la personne (« voir sa fiche »), et pour une personne,
+  // ce qui l'a fait reconnaître
+  existing?: { companyId: string; by?: PersonMatchedBy }
 }
 
 export type Result<T = void> = { ok: true; data: T } | { ok: false; error: ServiceError }
@@ -67,7 +71,7 @@ export function ok<T>(data?: T): Result<T | undefined> {
 export function fail(
   code: ServiceErrorCode,
   message: string,
-  existing?: { companyId: string }
+  existing?: { companyId: string; by?: PersonMatchedBy }
 ): { ok: false; error: ServiceError } {
   return { ok: false, error: existing ? { code, message, existing } : { code, message } }
 }

@@ -39,6 +39,7 @@ hiver, deux en été).
 | Fonction Supabase (Edge) redéployée | Change un comportement : redéployée après fusion, avec feu vert, depuis `main` à jour |
 | Dans chaque PR | Une ligne « Migration : additive », « Migration : change un comportement » ou « Migration : aucune », et l'ordre à suivre (appliquer puis mettre en ligne, ou l'inverse) |
 | Une PR à la fois | Pas de PR empilée : l'étape suivante part de `main` après la confirmation de mise en ligne de la précédente (consigne du 2/12) |
+| Fusion par Claude (4/12) | Claude fusionne une PR dont la conception est validée et dont tous les tests sont réussis ; une PR avec une migration qui change un comportement est fusionnée au moment de la mise en ligne, avec feu vert. Vanessa garde le feu vert des migrations et des redéploiements, et la mise en ligne |
 
 Avant ces règles (pour mémoire) :
 - `00098` (trigger d'opposition RGPD) changeait un comportement : appliquée le 2/12 avant la mise en ligne du code.
@@ -393,7 +394,7 @@ chacune mise en ligne et testée avant la suivante.
       (fonction SQL réécrite, appliquée à la mise en ligne de 9B). Ajouts du 4/12 : échange en double (même fiche,
       type, sens et contenu en moins de 10 minutes) → l'existant ; textes limités (titre 200, objet 300, contenu
       5 000 caractères) ; injection de prompt stockée traitée avant O5 (voir O0)
-  - [ ] 9A. Horloge, `whoami`, `schedule_follow_up`, `log_interaction`
+  - [x] 9A. Horloge, `whoami`, `schedule_follow_up`, `log_interaction` (#226, en ligne le 4/12 vers 10 h 16)
     - Migration `00107` (additive) : `account_clock(p_day, p_time)` → fuseau, aujourd'hui, instant de p_day à
       p_time dans le fuseau du compte (même règle que `reminders_open`). Tests `supabase/tests/account_clock.sql`
       (W2 : Paris hiver et été, jour du changement d'heure, midi, Montréal, autour de minuit, droits) réussis en
@@ -411,10 +412,39 @@ chacune mise en ligne et testée avant la suivante.
     - Vrais tests le 4/12 vers 10 h 10 (heure de Paris), Compte Test, fiches d'essai créées puis supprimées : W1, W3
       à W14, W16, W17 réussis (W2 en SQL). Corrigé pendant les tests : un jour qui n'existe pas (« 2027-02-30 ») donnait
       « Impossible de lire la date du jour » ; il est maintenant refusé (« Date invalide ») avant de lire l'horloge.
-      W15 après la mise en ligne
-  - [ ] 9B. `create_prospect`. Décision à confirmer (question du 4/12) : la règle « même nom dans la même fiche =
-        déjà là » est réservée au MCP (option du service passée par l'outil seulement) ; « Nouvelle personne » dans
-        l'app reste inchangée (P9)
+      W15 réussi en ligne le 4/12 vers 10 h 16 (relance à 9 h le jeudi 10 décembre, e-mail noté, fiche « Contacté »,
+      doublons renvoyés ; fiche d'essai supprimée)
+  - [ ] 9B. `create_prospect`. Décision du 4/12 : la règle « même nom dans la même fiche = déjà là » est réservée
+        au MCP (option `sameNameIsDuplicate` de `createProspect`, passée par l'outil seulement) ; « Nouvelle
+        personne » dans l'app reste inchangée (P9)
+    - Migration `00108` (change un comportement) : `create_prospect` réécrite, la fiche créée avec la personne
+      accepte aussi site, SIREN, ville, code postal, activité et notes (une seule écriture). Tests
+      `supabase/tests/create_prospect.sql` 1 à 10 réussis en répétition à blanc le 4/12 (1 à 7 inchangés : l'app
+      n'envoie pas ces champs). À appliquer au moment de la mise en ligne, avec feu vert
+    - `services/prospect-intake.ts` (`addProspect`) : une personne (seule ou avec son entreprise) → `createProspect`
+      en une écriture ; une entreprise seule → mêmes règles que le formulaire (SIREN normalisé), règle unique des
+      doublons (`matchCompany` : SIREN, site, même nom), puis `createCompany`. Déjà suivie → rien n'est écrit, fiche
+      renvoyée (`alreadyExisted`, `matchedBy`)
+    - `createProspect` : options réservées au MCP (`company` : site, SIREN, ville, activité, notes, convertis par
+      `companyColumns` ; `sameNameIsDuplicate`) ; site et SIREN servent aussi à reconnaître l'entreprise ; doublon
+      croisé de site ou de SIREN distingué de l'e-mail. `personKey` et `findSameNamePerson` (`write-rules.ts`, purs)
+    - Outil `create_prospect` (`writes(true)`), serveur 0.4.0
+    - Vrais tests le 4/12 vers 10 h 20 (heure de Paris), avant 00108, Compte Test, fiches d'essai supprimées : P1,
+      P2, P4 à P8 réussis. P3 et P9 après l'application de 00108 (la fonction actuelle ignore site, SIREN et notes
+      d'une fiche créée avec une personne : vu avec la note d'une personne seule, non enregistrée)
+
+| # | Cas (9B) | Attendu | Test |
+|---|---|---|---|
+| P1 | Entreprise seule, nouvelle (site, SIREN, ville, activité, lien, source, notes, prochaine action, montant) | fiche `mcp`, en démarche, tout enregistré ; source retrouvée (`sourceMatched: true`) ou inconnue (`false`) | réel |
+| P2 | Entreprise déjà suivie : même nom (« sarl dolek »), même SIREN, même site | `alreadyExisted`, `matchedBy` (name, registration, domain), rien d'écrit | réel |
+| P3 | Personne + entreprise nouvelles, avec site, SIREN, notes | une écriture : fiche avec site, SIREN, notes, plus la personne | SQL + réel, après 00108 |
+| P4 | Personne dans une entreprise suivie | ajoutée à la fiche existante ; lien et notes de la mission non recopiés | réel |
+| P5 | Personne déjà suivie : e-mail (casse différente), LinkedIn (écrit autrement), même nom dans la même fiche | `alreadyExisted`, `matchedBy` (email, linkedin, same_name), rien d'écrit | node + réel |
+| P6 | Personne seule ; même nom dans une autre fiche | fiche de personne seule ; ajoutée à l'autre fiche (pas un doublon) | réel |
+| P7 | Même appel répété (entreprise seule, personne seule) | une seule fiche | réel |
+| P8 | Rien de nommé, SIREN invalide, lien non http, e-mail invalide, téléphone illisible, notes de 5 001 caractères, montant négatif | refus clair, rien d'écrit | réel |
+| P9 | « Nouvelle personne » dans l'app après 00108 | résultat identique à avant (champs vides) | SQL + réel, après 00108 |
+| P10 | En ligne | ajout d'une fiche avec personne par le script, puis suppression | réel, après mise en ligne |
 
 | # | Cas (9A) | Attendu | Test |
 |---|---|---|---|
@@ -432,7 +462,7 @@ chacune mise en ligne et testée avant la suivante.
 | W12 | Message envoyé à une personne opposée | refusé (message RGPD), rien d'écrit | réel |
 | W13 | `tools/list` | 6 outils ; écritures : `readOnlyHint: false`, `destructiveHint: false`, `idempotentHint` vrai pour la relance | réel |
 | W14 | Garde | aucun `service_role` dans le code MCP ; 401 sans jeton | node + réel |
-| W15 | En ligne | relance et échange sur le Compte Test par le script, puis supprimés | réel, après mise en ligne |
+| W15 | En ligne | relance et échange sur le Compte Test par le script, puis supprimés | réussi le 4/12 vers 10 h 16 |
 | W16 | Même échange deux fois en moins de 10 minutes (même fiche, type, sens, contenu) ; puis contenu différent | un seul échange, `alreadyExisted: true` ; le second contenu est noté | node + réel |
 | W17 | Textes trop longs (titre 201, objet 301, contenu 5 001 caractères) | refus clair, rien d'écrit | réel |
 - [ ] 10 Limite de débit (`hit_my_rate_limit`) ; journal `mcp_tool_calls` (outil, réussite, code d'erreur, durée,

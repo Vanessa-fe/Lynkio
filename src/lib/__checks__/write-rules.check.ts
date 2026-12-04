@@ -7,8 +7,10 @@ import {
   exchangeDayError,
   findDuplicateExchange,
   findDuplicateFollowUp,
+  findSameNamePerson,
   followUpDayError,
   isCalendarDay,
+  personKey,
   sameText,
   shiftYears,
   type RecentExchange,
@@ -100,4 +102,23 @@ test('échange en double : même type, sens et contenu, il y a moins de 10 minut
     findDuplicateExchange([row({ type: 'call', direction: null, content: null })], { type: 'call', direction: null, content: undefined }, now)?.id,
     'e1'
   )
+})
+
+test('nom d’une personne comparé sans casse, accents ni différence d’espaces (P5)', () => {
+  assert.equal(personKey('Léa', 'DURAND'), 'lea durand')
+  assert.equal(personKey(' Léa ', '  Durand'), personKey('lea', 'durand'))
+  assert.equal(personKey('Jean-Éric', null), 'jean-eric')
+  assert.equal(personKey(null, undefined), '')
+})
+
+test('même personne dans la fiche : reconnue par son nom ; sans nom, jamais (P5, P7)', () => {
+  const people = [
+    { first_name: 'Marie', last_name: 'Durand', company_id: 'f1' },
+    { first_name: null, last_name: 'Martin', company_id: 'f2' },
+  ]
+  assert.equal(findSameNamePerson(people, { firstName: 'marie', lastName: 'DURAND' })?.company_id, 'f1')
+  assert.equal(findSameNamePerson(people, { lastName: 'Martin' })?.company_id, 'f2')
+  assert.equal(findSameNamePerson(people, { firstName: 'Marie', lastName: 'Martin' }), null)
+  assert.equal(findSameNamePerson(people, { firstName: 'Marie' }), null)
+  assert.equal(findSameNamePerson(people, { firstName: '  ', lastName: null }), null)
 })

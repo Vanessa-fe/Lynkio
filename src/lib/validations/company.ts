@@ -131,6 +131,16 @@ export const createCompanySchema = companySchemaFor(DEFAULT_COUNTRY)
 
 export const updateCompanySchema = createCompanySchema.partial()
 
+/**
+ * Fiche créée avec une personne par un assistant (MCP) : ce que l'assistant sait en plus de son nom. Mêmes règles
+ * que le formulaire d'entreprise (site, SIREN lu pour la France, longueurs).
+ */
+export const newCompanyDetailsSchema = createCompanySchema
+  .pick({ website: true, registrationId: true, sector: true, city: true, postalCode: true, notes: true })
+  .partial()
+
+export type NewCompanyDetailsInput = z.input<typeof newCompanyDetailsSchema>
+
 export type CreateCompanyInput = z.input<typeof createCompanySchema>
 export type UpdateCompanyInput = z.input<typeof updateCompanySchema>
 

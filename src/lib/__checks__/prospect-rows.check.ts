@@ -87,3 +87,43 @@ test('ajoutée par un assistant IA : fiche et personne « mcp », lien de l’an
   // Auteur d'un post trouvé par Sophie : toujours « detector », quelle que soit la porte d'entrée
   assert.equal(newProspectCompany(person({ origin: 'linkedin_post' }), mcp).origin, 'detector')
 })
+
+test('fiche créée par un assistant : site, SIREN, ville, activité, notes ; jamais à la place du nom ni de l’étape (P3)', () => {
+  const details = {
+    website: 'https://atelier.example',
+    registration_id: '552100554',
+    city: 'Lille',
+    postal_code: '59000',
+    sector: 'Agence web',
+    notes: 'Mission repérée',
+  }
+  const row = newProspectCompany(person({ companyMode: 'new', companyName: 'Atelier Mission' }), {
+    ...context,
+    origin: 'mcp',
+    details,
+  })
+  assert.equal(row.website, 'https://atelier.example')
+  assert.equal(row.registration_id, '552100554')
+  assert.equal(row.city, 'Lille')
+  assert.equal(row.postal_code, '59000')
+  assert.equal(row.sector, 'Agence web')
+  assert.equal(row.notes, 'Mission repérée')
+  assert.equal(row.name, 'Atelier Mission')
+  assert.equal(row.origin, 'mcp')
+  assert.equal(row.stage_id, 'etape')
+  // Des colonnes glissées dans details ne remplacent pas celles de la règle
+  const forced = newProspectCompany(person({ companyMode: 'new', companyName: 'Atelier Mission' }), {
+    ...context,
+    details: { ...details, name: 'Autre', origin: 'import', stage_id: 'x' } as typeof details,
+  })
+  assert.equal(forced.name, 'Atelier Mission')
+  assert.equal(forced.origin, 'manual')
+  assert.equal(forced.stage_id, 'etape')
+})
+
+test('sans details (« Nouvelle personne » dans l’app) : aucune de ces colonnes (P9)', () => {
+  const row = newProspectCompany(person({ companyMode: 'new', companyName: 'Atelier' }), context)
+  for (const column of ['website', 'registration_id', 'city', 'postal_code', 'sector', 'notes']) {
+    assert.equal(column in row, false, column)
+  }
+})
