@@ -1,0 +1,105 @@
+# Avancement : serveur MCP de Filonea
+
+Point au **4 décembre 2026, vers 15 h (heure de Paris)**. Ce document dit où on en est, quelles décisions ont été
+prises et ce qui vient ensuite. Le détail de chaque étape (cas de test, migrations, résultats) est dans
+[mcp-plan.md](mcp-plan.md) ; l'avancement général du produit dans [avancement.md](avancement.md).
+
+## Le but
+
+Les assistants des utilisatrices (Claude, ChatGPT…) lisent et écrivent dans leur CRM Filonea, avec leurs droits.
+Exemple : « ajoute cette mission dans Filonea et programme une relance jeudi ».
+
+## Où on en est
+
+Le serveur MCP est **en ligne** sur `https://filonea.fr/api/mcp` (version 0.4.0, PR #228, mise en ligne le 4/12 à
+12 h 31). Il ne s'ouvre pas encore aux utilisatrices : il manque l'accès par OAuth (O1 à O5) et la protection des
+données des prompts (O0). Aujourd'hui, on l'appelle avec un jeton de session du Compte Test (`scripts/jeton-test.mjs`).
+
+### Ce qui est fait (2 au 4 décembre)
+
+| Étape | Contenu | PR |
+|---|---|---|
+| 1 à 4 | Opposition RGPD dans la base ; couche de services (`src/lib/services`) partagée par les écrans, Sophie et le MCP ; une seule règle de doublons ; services relances, échanges, personnes, entreprises, démarche | #205 à #215 |
+| 4 bis | Secret partagé pour les appels planifiés de pg_cron (gardé dans Vault, jamais la valeur dans le dépôt : [secrets.md](secrets.md)) | #216, #217 |
+| 5 | Traçabilité : lien de l'annonce (`source_url`), provenance « via un assistant IA » (`origin`, `created_via` = `mcp`) | #218 |
+| 6, 6 bis | Lectures partagées (vue `reminders_open`, recherche `search_prospects`) ; « aujourd'hui » calculé à un seul endroit, la base, dans le fuseau du compte | #219 à #222 |
+| 7 | Squelette du serveur : jeton vérifié, contexte lié au jeton (RLS), outil `whoami`, jamais de `service_role` | #223 |
+| — | Contrôle de mise en ligne : `scripts/mettre-en-ligne.sh` refuse un dossier pas à jour avec GitHub (`--verifier`) | #224 |
+| 8 | Lectures : `search_prospects`, `get_prospect`, `list_follow_ups_due` | #225 |
+| 9A | Écritures datées : `schedule_follow_up`, `log_interaction` ; horloge du compte (`account_clock`) | #226 |
+| 9B | `create_prospect` : entreprise, personne ou les deux, avec la mission, en une seule écriture | #227 |
+| 10 | Limites par offre, compte inactif refusé, journal des appels `mcp_tool_calls` (sans les arguments) ; tests d'intégration sur une base Supabase locale | #228 |
+
+Chaque étape a été testée en vrai (Compte Test, en local puis en production) ; migrations 00098 à 00109
+appliquées avec feu vert.
+
+### Les outils du serveur
+
+| Outil | Rôle |
+|---|---|
+| `whoami` | Compte connecté et date du jour dans son fuseau |
+| `search_prospects` | Retrouver des fiches (nom, site, SIREN, personne), même règle que les doublons |
+| `get_prospect` | Lire une fiche : entreprise, suivi, personnes, derniers échanges, relances |
+| `list_follow_ups_due` | Relances du jour et en retard (ou des N prochains jours) |
+| `create_prospect` | Ajouter une fiche avec sa mission ; déjà suivie → rien n'est écrit, la fiche est renvoyée |
+| `schedule_follow_up` | Programmer une relance à 9 h dans le fuseau du compte ; doublon renvoyé |
+| `log_interaction` | Noter un échange ; la fiche avance comme dans l'app ; doublon de 10 minutes renvoyé |
+
+## Décisions prises
+
+**Sécurité**
+- Jamais de `service_role` dans le serveur MCP : chaque requête utilise un client lié au jeton de l'utilisatrice.
+- Un refus de jeton ne dit que « invalid_token », jamais la raison.
+- Une personne qui ne souhaite plus être contactée n'a aucune coordonnée dans les réponses, et tout message sortant
+  vers elle est refusé par la base.
+- Les données écrites par un assistant (qui peuvent venir d'une page web) seront traitées comme des données dans
+  les prompts de Sophie avant l'ouverture aux utilisatrices (O0).
+
+**Règles métier**
+- Une seule règle des doublons (SIREN, site, même nom), partagée par l'app, Sophie, l'import et le MCP.
+- « Aujourd'hui », « en retard » et l'heure d'une relance sont calculés par la base, dans le fuseau du compte.
+- Relance : d'aujourd'hui à un an ; échange : d'un an en arrière à aujourd'hui ; messages d'erreur avec la date du jour.
+- Doublons d'écriture : relance identique (même fiche, jour, titre) et échange identique en moins de 10 minutes
+  renvoyés au lieu d'être recréés ; « même nom dans la même fiche » réservé au MCP.
+- Textes limités : titre 200, objet 300, contenu et notes 5 000 caractères.
+- Limites par offre (Essentiel et Pro) : 60 appels d'outils par minute, 1 000 par jour ; compte sans accès refusé
+  avec le message de l'app.
+
+**Façon de travailler**
+- Une PR à la fois ; tableau des cas avant de coder ; vrais tests avant chaque PR.
+- Chaque migration demande le feu vert de Vanessa : additive avant la mise en ligne, celle qui change un comportement
+  au moment de la mise en ligne.
+- Depuis le 4/12, Claude fusionne les PR dont la conception est validée et les tests réussis ; Vanessa met en ligne
+  (`git pull --ff-only`, `scripts/mettre-en-ligne.sh --verifier`, puis `--prod`).
+- Les heures sont données en heure de Paris.
+
+## Tests
+
+- `npm run check` : 263 tests des règles pures.
+- `npm run test:integration` : base Supabase **locale** (Docker), sans lien avec la production. Remet la base à zéro,
+  lance Next branché sur elle (avec 60 ms de retard par échange, comme en ligne), crée trois comptes et vérifie
+  l'isolation des comptes (40 appels entrelacés), le journal de chaque compte et le refus d'un compte en essai expiré.
+- Tests SQL (`supabase/tests/*.sql`) : encore lancés sur la base en ligne, dans des transactions annulées.
+
+## Ce qui reste (dette et améliorations notées)
+
+- **Temps ajouté par le contrôle d'un appel** : environ 0,6 s en production (2 allers-retours vers la base),
+  plus l'écriture du journal. À optimiser : une seule requête pour l'abonnement et les compteurs, journal écrit après
+  la réponse, vérifier les régions de Netlify et de Supabase.
+- Faire tourner `npm run test:integration` sur GitHub Actions à chaque PR ; y passer aussi les tests SQL
+  (`cron_secret.sql` à adapter).
+- Sophie calcule encore ses heures avec Paris écrit en dur : la faire passer par l'horloge du compte.
+- « Dernier échange » d'une fiche avancé par les événements de Filonea, et pas recalculé après une suppression.
+- Compte de test B créé en production le 4/12 : à garder ou à supprimer (décision de Vanessa).
+- Le reste de la dette est listé dans [mcp-plan.md](mcp-plan.md#dette-technique-repérée-non-corrigée-sauf-mention).
+
+## Prochaine étape
+
+**À décider par Vanessa :**
+1. **Optimiser le contrôle des appels** (recommandé d'abord) : petit chantier, gain mesurable tout de suite avec les
+   mêmes appels de test.
+2. **O0, les données des prompts** : neutraliser les délimiteurs dans tout texte placé dans un prompt de Sophie
+   (`sophie-chat`, `draft-message`, `company-deep-dive`), obligatoire avant l'ouverture.
+
+Ensuite : **O1 à O5**, l'accès par OAuth (durcissement, page de consentement, « Assistants connectés »,
+métadonnées, réglages Supabase), puis le test dans Claude avec le Compte Test.
