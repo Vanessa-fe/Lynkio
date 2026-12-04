@@ -82,6 +82,29 @@ export function findDuplicateFollowUp(
   return found?.id ?? null
 }
 
+/** Nom d'une personne comparé sans casse, accents ni différence d'espaces (« Léa  DURAND » = « lea durand ») */
+export function personKey(firstName: string | null | undefined, lastName: string | null | undefined): string {
+  return [firstName, lastName]
+    .map((part) => (part ?? '').normalize('NFD').replace(/[̀-ͯ]/g, ''))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .toLowerCase()
+}
+
+/**
+ * Personne déjà là sous le même nom (serveur MCP seulement : un assistant peut répéter son appel, et une
+ * personne sans e-mail ni LinkedIn ne se reconnaît que par son nom). La première trouvée, sinon null.
+ */
+export function findSameNamePerson<T extends { first_name: string | null; last_name: string | null }>(
+  people: readonly T[],
+  wanted: { firstName?: string | null; lastName?: string | null }
+): T | null {
+  const key = personKey(wanted.firstName, wanted.lastName)
+  if (!key) return null
+  return people.find((person) => personKey(person.first_name, person.last_name) === key) ?? null
+}
+
 export type RecentExchange = {
   id: string
   type: CompanyInteractionType
