@@ -11,12 +11,37 @@ const paris = (iso: string) => new Date(`${iso}+01:00`)
 test('Essentiel : 2 recherches, 20 entreprises, 6 mots-clés, 2 jours ; Pro : 7 jours, 50 entreprises, 10 mots-clés', () => {
   assert.deepEqual(
     { ...PLAN_LIMITS.essentiel },
-    { searchKeywords: 6, companiesPerRun: 20, daysPerWeek: 2, runsPerWeek: 2, strategies: 5, manualRunsPerDay: 5 }
+    {
+      searchKeywords: 6,
+      companiesPerRun: 20,
+      daysPerWeek: 2,
+      runsPerWeek: 2,
+      strategies: 5,
+      manualRunsPerDay: 5,
+      mcpCallsPerMinute: 60,
+      mcpCallsPerDay: 1000,
+    }
   )
   assert.deepEqual(
     { ...PLAN_LIMITS.pro },
-    { searchKeywords: 10, companiesPerRun: 50, daysPerWeek: 7, runsPerWeek: null, strategies: 20, manualRunsPerDay: 5 }
+    {
+      searchKeywords: 10,
+      companiesPerRun: 50,
+      daysPerWeek: 7,
+      runsPerWeek: null,
+      strategies: 20,
+      manualRunsPerDay: 5,
+      mcpCallsPerMinute: 60,
+      mcpCallsPerDay: 1000,
+    }
   )
+})
+
+test('assistants (MCP) : un réglage par offre, 60 appels par minute et 1 000 par jour pour l’instant (décision du 4/12)', () => {
+  for (const plan of ['essentiel', 'pro'] as const) {
+    assert.equal(PLAN_LIMITS[plan].mcpCallsPerMinute, 60, plan)
+    assert.equal(PLAN_LIMITS[plan].mcpCallsPerDay, 1000, plan)
+  }
 })
 
 test('les limites de Sophie (fonctions Supabase) sont les mêmes que celles du site', () => {

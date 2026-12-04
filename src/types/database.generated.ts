@@ -1097,6 +1097,40 @@ export type Database = {
           },
         ]
       }
+      mcp_tool_calls: {
+        Row: {
+          client_id: string | null
+          created_at: string
+          duration_ms: number
+          error_code: string | null
+          id: number
+          ok: boolean
+          tool: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          client_id?: string | null
+          created_at?: string
+          duration_ms: number
+          error_code?: string | null
+          id?: never
+          ok: boolean
+          tool: string
+          user_id?: string
+        }
+        Update: {
+          client_id?: string | null
+          created_at?: string
+          duration_ms?: number
+          error_code?: string | null
+          id?: never
+          ok?: boolean
+          tool?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       message_style_examples: {
         Row: {
           channel: string
@@ -2449,6 +2483,10 @@ export type Database = {
         Returns: number
       }
       purge_old_company_signals: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      purge_old_mcp_tool_calls: {
         Args: Record<PropertyKey, never>
         Returns: number
       }

@@ -175,7 +175,7 @@ export function registerProspectTools(server: McpServer, ctx: ReadContext): void
     async ({ query, stages, limit }) =>
       guarded('search_prospects', async () => {
         const matches = await searchProspects(ctx, { query, stageKinds: stages, limit })
-        if (!matches.ok) return toolError(matches.error.message)
+        if (!matches.ok) return toolError(matches.error.message, matches.error.code)
         return toolResult(toSearchOutput(matches.data))
       })
   )
@@ -195,7 +195,7 @@ export function registerProspectTools(server: McpServer, ctx: ReadContext): void
     async ({ prospect_id }) =>
       guarded('get_prospect', async () => {
         const prospect = await readProspect(ctx, prospect_id)
-        if (!prospect.ok) return toolError(prospect.error.message)
+        if (!prospect.ok) return toolError(prospect.error.message, prospect.error.code)
         return toolResult(toProspectOutput(prospect.data))
       })
   )

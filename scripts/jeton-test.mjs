@@ -10,6 +10,8 @@
 //   … --appel <adresse MCP> --lectures                 → les lectures (étape 8) : 3 fiches cherchées, la première
 //                                                        lue en entier, les relances des 7 prochains jours
 //   … --appel <adresse MCP> --outil <nom> ['<json>']   → appelle cet outil avec ces arguments (répétable)
+//   … --appel <adresse MCP> --isolation                → deux comptes (A puis B), appels entrelacés et simultanés :
+//                                                        chacun ne doit voir que ses fiches (étape 10)
 //   option --email <adresse>                           → évite la question de l'e-mail
 //
 // Lit NEXT_PUBLIC_SUPABASE_URL et NEXT_PUBLIC_SUPABASE_ANON_KEY (variables d'environnement, sinon .env.local du
@@ -17,6 +19,7 @@
 
 import { existsSync, readFileSync } from 'node:fs'
 import readline from 'node:readline'
+import { checkIsolation, mcpClient, signIn } from './mcp-client.mjs'
 
 const PUBLIC_KEYS = ['NEXT_PUBLIC_SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_ANON_KEY']
 
@@ -55,27 +58,6 @@ function ask(question, { hidden = false } = {}) {
   })
 }
 
-async function signIn({ url, anonKey }, email, password) {
-  const response = await fetch(`${url}/auth/v1/token?grant_type=password`, {
-    method: 'POST',
-    headers: { apikey: anonKey, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password }),
-  })
-  const body = await response.json().catch(() => ({}))
-  if (!response.ok || !body.access_token) throw new Error('Connexion refusée (e-mail ou mot de passe)')
-  return { token: body.access_token, expiresIn: body.expires_in }
-}
-
-/** Réponse JSON-RPC, qu'elle arrive en JSON ou en flux (SSE) */
-async function rpcBody(response) {
-  const text = await response.text()
-  if ((response.headers.get('content-type') ?? '').includes('text/event-stream')) {
-    const data = text.split('\n').filter((line) => line.startsWith('data:')).map((line) => line.slice(5).trim())
-    return data.length > 0 ? JSON.parse(data[data.length - 1]) : null
-  }
-  return text ? JSON.parse(text) : null
-}
-
 /** Outils demandés par --outil <nom> ['<arguments JSON>'], dans l'ordre */
 function requestedTools() {
   const calls = []
@@ -95,51 +77,6 @@ function requestedTools() {
     calls.push({ name, arguments: args })
   }
   return calls
-}
-
-/** Client MCP minimal : une requête JSON-RPC par appel, réponse affichée (jamais le jeton) */
-function mcpClient(endpoint, token) {
-  const headers = {
-    Authorization: `Bearer ${token}`,
-    'Content-Type': 'application/json',
-    Accept: 'application/json, text/event-stream',
-    'MCP-Protocol-Version': '2025-06-18',
-  }
-  let id = 0
-  async function request(method, params) {
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers,
-      body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method, params }),
-    })
-    return { status: response.status, body: await rpcBody(response) }
-  }
-  return {
-    async initialize() {
-      const { status, body } = await request('initialize', {
-        protocolVersion: '2025-06-18',
-        capabilities: {},
-        clientInfo: { name: 'jeton-test', version: '1.0.0' },
-      })
-      console.log(`\ninitialize → ${status}`)
-      console.log(JSON.stringify(body?.result?.serverInfo ?? body, null, 2))
-    },
-    async listTools() {
-      const { status, body } = await request('tools/list', {})
-      console.log(`\ntools/list → ${status}`)
-      const tools = body?.result?.tools
-      console.log(JSON.stringify(tools ? tools.map(({ name, annotations }) => ({ name, annotations })) : body, null, 2))
-    },
-    /** Appelle un outil, affiche ses données (ou son erreur) et les rend */
-    async callTool(name, args = {}) {
-      const { status, body } = await request('tools/call', { name, arguments: args })
-      const result = body?.result
-      console.log(`\n${name} ${JSON.stringify(args)} → ${status}${result?.isError ? ' (erreur de l’outil)' : ''}`)
-      const shown = result?.isError ? result.content?.[0]?.text : (result?.structuredContent ?? result ?? body)
-      console.log(typeof shown === 'string' ? shown : JSON.stringify(shown, null, 2))
-      return result?.isError ? null : result?.structuredContent
-    },
-  }
 }
 
 async function callMcp(endpoint, token, tools) {
@@ -169,6 +106,21 @@ async function main() {
   // Options lues avant le mot de passe : une erreur de saisie ne le fait pas taper pour rien
   const endpoint = option('--appel')
   const tools = requestedTools()
+
+  if (process.argv.includes('--isolation')) {
+    if (!endpoint) throw new Error('--isolation demande --appel <adresse MCP>')
+    const accounts = []
+    for (const label of ['A', 'B']) {
+      const accountEmail = await ask(`E-mail du compte ${label} : `)
+      const accountPassword = await ask(`Mot de passe du compte ${label} (ne s’affiche pas) : `, { hidden: true })
+      accounts.push({ label, token: (await signIn(config, accountEmail, accountPassword)).token })
+    }
+    const { ok } = await checkIsolation(endpoint, accounts)
+    console.log('Fiches « Essai isolation A » et « Essai isolation B » à supprimer après le test.')
+    if (!ok) process.exitCode = 1
+    return
+  }
+
   const email = option('--email') || (await ask('E-mail du compte : '))
   const password = await ask('Mot de passe (ne s’affiche pas) : ', { hidden: true })
   const { token, expiresIn } = await signIn(config, email, password)

@@ -388,7 +388,7 @@ chacune mise en ligne et testée avant la suivante.
 | L20 | En ligne | `--lectures` sur filonea.fr avec le Compte Test | réussi le 4/12 vers 0 h 35 (heure de Paris) : serveur 0.2.0, 4 outils, 3 fiches, AMBRANA lue, aucune relance |
 
 
-- [ ] 9 Écritures. Conception validée le 4/12 avec ses cinq choix : « aujourd'hui » et l'heure d'une relance
+- [x] 9 Écritures. Conception validée le 4/12 avec ses cinq choix : « aujourd'hui » et l'heure d'une relance
       calculés par la base (`account_clock`, 00107, additive) ; deux PR (9A puis 9B) ; garde-fous sur les dates avec
       la date du jour dans le message ; relance en double → l'existante ; `create_prospect` en une seule écriture
       (fonction SQL réécrite, appliquée à la mise en ligne de 9B). Ajouts du 4/12 : échange en double (même fiche,
@@ -414,7 +414,7 @@ chacune mise en ligne et testée avant la suivante.
       « Impossible de lire la date du jour » ; il est maintenant refusé (« Date invalide ») avant de lire l'horloge.
       W15 réussi en ligne le 4/12 vers 10 h 16 (relance à 9 h le jeudi 10 décembre, e-mail noté, fiche « Contacté »,
       doublons renvoyés ; fiche d'essai supprimée)
-  - [ ] 9B. `create_prospect`. Décision du 4/12 : la règle « même nom dans la même fiche = déjà là » est réservée
+  - [x] 9B. `create_prospect` (#227, en ligne le 4/12 vers 10 h 36 ; P10 réussi). Décision du 4/12 : la règle « même nom dans la même fiche = déjà là » est réservée
         au MCP (option `sameNameIsDuplicate` de `createProspect`, passée par l'outil seulement) ; « Nouvelle
         personne » dans l'app reste inchangée (P9)
     - Migration `00108` (change un comportement) : `create_prospect` réécrite, la fiche créée avec la personne
@@ -450,7 +450,7 @@ chacune mise en ligne et testée avant la suivante.
 | P7 | Même appel répété (entreprise seule, personne seule) | une seule fiche | réel |
 | P8 | Rien de nommé, SIREN invalide, lien non http, e-mail invalide, téléphone illisible, notes de 5 001 caractères, montant négatif | refus clair, rien d'écrit | réel |
 | P9 | « Nouvelle personne » dans l'app après 00108 | résultat identique à avant (champs vides) | SQL + réel, après 00108 |
-| P10 | En ligne | ajout d'une fiche avec personne par le script, puis suppression | réel, après mise en ligne |
+| P10 | En ligne | ajout d'une fiche avec personne par le script, puis suppression | réussi le 4/12 vers 10 h 37 : fiche et personne en une écriture (site, SIREN, notes), second appel reconnu par l'e-mail ; fiche supprimée |
 
 | # | Cas (9A) | Attendu | Test |
 |---|---|---|---|
@@ -473,7 +473,74 @@ chacune mise en ligne et testée avant la suivante.
 | W17 | Textes trop longs (titre 201, objet 301, contenu 5 001 caractères) | refus clair, rien d'écrit | réel |
 - [ ] 10 Limite de débit (`hit_my_rate_limit`) ; journal `mcp_tool_calls` (outil, réussite, code d'erreur, durée,
       `client_id`, jamais les arguments) avec index `(user_id, created_at)` pour compter les appels par mois ;
-      purge à 90 jours ; compte inactif refusé
+      purge à 90 jours ; compte inactif refusé. Conception validée le 4/12 avec ses cinq choix (60 appels par minute
+      et 1 000 par jour ; seuls les appels d'outils comptent ; compte inactif : outils refusés avec un message,
+      connexion et liste permises ; contrôle et journal dans la route ; journal lisible par l'utilisatrice) et ses
+      ajouts : limites réglées par offre (`PLAN_LIMITS.mcpCallsPerMinute`, `mcpCallsPerDay`, identiques pour
+      l'instant) ; gestionnaire partagé sans contexte capturé, avec un test à deux comptes ; compteurs non
+      modifiables par l'utilisatrice ; journal « au mieux »
+    - Migration `00109` (additive) appliquée le 4/12 vers 11 h 23 (heure de Paris), feu vert de Vanessa : table
+      `mcp_tool_calls` (lecture et ajout de ses lignes seulement, ni modification ni suppression), index, purge
+      `purge_old_mcp_tool_calls()` chaque nuit à 3 h 35 UTC (4 h 35 à Paris en hiver). Tests
+      `supabase/tests/mcp_tool_calls.sql` réussis à blanc puis en ligne, dont : compteurs `rate_limits` ni lisibles,
+      ni modifiables, ni supprimables avec son jeton (RLS sans règle, déjà le cas depuis 00035) ; abonnement
+      `billing` impossible à rouvrir ou à exempter avec son jeton
+    - `src/lib/mcp/calls.ts` (pur, testé en node) : appel d'outil dans la requête, résultat dans la réponse (JSON ou
+      flux), décision (compte inactif, minute, jour), ligne du journal (sans les arguments ; outil inconnu noté
+      « unknown »), écriture au mieux (`recordToolCall` ne lève jamais d'erreur). `src/lib/mcp/gate.ts` : abonnement
+      lu avec le jeton, `getAccess` (même règle que l'app), limites de l'offre, compteurs de la base
+    - Route `/api/mcp` : gestionnaire du SDK créé une seule fois ; le contexte de chaque requête voyage dans ses
+      informations d'authentification (`serviceContextOf`, erreur s'il manque). Les outils donnent leur code
+      d'erreur dans `_meta` (`toolError(message, code)`)
+    - `scripts/jeton-test.mjs --isolation` : deux comptes, appels entrelacés et simultanés, chacun ne doit voir que
+      lui-même et sa fiche d'essai
+
+| # | Cas (étape 10) | Attendu | Test |
+|---|---|---|---|
+| E1 | Appel réussi | une ligne : outil, `ok`, durée, `filonea-session` ; aucun argument | node + réel (4/12, 11 h 27) |
+| E2 | Erreur d'un outil | `ok: false`, code du service (`not_found`) | réel (11 h 27) |
+| E3 | Entrée refusée par le SDK | code `invalid_input` | node + réel (11 h 27) |
+| E4 | Outil inconnu | code `unknown_tool`, outil noté « unknown » | node + réel (11 h 27) |
+| E5 | `initialize`, `tools/list` | ni comptés ni journalisés | node + réel (11 h 27) |
+| E6 | 61e appel de la minute | refusé « Trop d’appels en peu de temps (60 par minute) : réessaie dans une minute. », code `rate_limited`, outil non exécuté | réel : 62 appels simultanés, 60 passent et 2 sont refusés (11 h 29 et 11 h 30) |
+| E7 | 1 001e appel du jour | refusé, message du jour | node (décision) + SQL (compteur de la base) |
+| E8 | Compte inactif | outils refusés (message de l'app), code `account_inactive` ; connexion et liste permises | node ; `npm run test:integration` (compte C en essai expiré, base locale) : réussi le 4/12 |
+| E9 | Journal d'un autre compte ; modifier ou supprimer le sien | invisible ; impossible | SQL |
+| E10 | Ligne au nom d'un autre compte | refusée | SQL |
+| E11 | Purge | plus de 90 jours supprimées, récentes gardées ; interdite aux utilisatrices ; tâche planifiée | SQL |
+| E12 | Appels du mois | l'index sert | SQL |
+| E13 | Avertissement du SDK | une fois par démarrage du serveur (une seule fois pour plus de 130 appels en local) | réel |
+| E14 | Temps ajouté | contrôle : 2 allers-retours vers la base (médiane 133 ms en local, pour un appel refusé) ; journal : 1 aller-retour après l'outil. À mesurer en production | réel |
+| E15 | Garde | aucun `service_role` ; 401 sans jeton | node + réel |
+| E16 | En production | appels du script dans le journal du Compte Test | réel, après mise en ligne |
+| E17 | Écriture du journal refusée ou en panne | réponse de l'outil renvoyée quand même | node |
+| E18 | Deux comptes, appels entrelacés et simultanés (gestionnaire partagé) | chaque compte ne voit que lui-même et ses fiches ; chacun ne voit que ses 22 lignes du journal | `npm run test:integration` (base locale, avec retard), avant la mise en ligne : réussi le 4/12 |
+
+- E18, premier essai le 4/12 vers 12 h (heure de Paris), à la main, avec le compte B réel et le serveur local : 4
+  réponses vides sur 40, jamais les données de l'autre compte. Côté serveur, les 44 appels avaient tous réussi (journal) :
+  les corps se perdaient dans la route, qui lisait une copie du flux de réponse (`response.clone()`) pour le journal.
+  Corrigé : la réponse est lue une seule fois, en entier, puis renvoyée telle quelle. Diagnostic confirmé sur la base
+  locale, avec un relais qui retarde chaque échange de 60 ms (les appels se chevauchent comme en ligne ; sans retard,
+  le défaut n'apparaît pas) : ancienne route, 33 réponses vides sur 40 au premier passage (journal du serveur
+  complet), le second passant ; nouvelle route, 6 passages complets sans aucune réponse vide (240 appels entrelacés),
+  plus un passage arrêté avant le test parce que l'API locale n'était pas prête après la remise à zéro (attente
+  ajoutée). Jamais les données de l'autre compte, même avec l'ancienne route
+- Tests d'intégration (demandés par Vanessa le 4/12, pour ne plus lancer ce test à la main) : `npm run test:integration`
+  sur une base Supabase **locale** (Docker, `supabase start`), sans lien avec la production. La commande remet la base
+  locale à zéro (migrations, puis `supabase/seed.sql`), lance Next sur le port 3100 branché sur elle (toutes les
+  variables des fichiers `.env*` vidées sauf l'adresse et la clé publique de la base locale), crée les comptes A et B
+  par l'inscription locale (`scripts/integration/prepare.mjs`, aucun `service_role`), puis lance le test
+  d'isolation (40 appels entrelacés) et vérifie que chaque compte ne voit que ses lignes du journal. `seed.sql`
+  (local seulement) retire les tâches planifiées qui appellent les fonctions de la production et rend
+  `call_scheduled_function` inopérante. Base locale en Postgres 17, comme la production (`config.toml`). Relais local
+  (`scripts/integration/latency-proxy.mjs`) : 60 ms de retard par échange entre Next et la base
+  (`INTEGRATION_LATENCY_MS`). Compte C en essai expiré (expiré par une requête sur la base locale) : E8 automatisé
+  - Écarts entre une base neuve et la production, révélés par la base locale : `00037` retirait des droits sur
+    `rls_auto_enable()`, fonction créée par la plateforme dans le projet en ligne mais absente d'une base neuve
+    (rendue tolérante : même effet en ligne, où elle est déjà appliquée et jamais rejouée) ; les images Supabase
+    récentes ne donnent plus de droits par défaut aux rôles de l'API sur les nouvelles tables, alors que le projet
+    en ligne garde l'ancien réglage dont les migrations dépendent (`supabase/roles.sql`, local seulement, rétablit
+    les mêmes droits par défaut que ceux lus en ligne)
 
 ## Étapes O1 à O5 — OAuth (V2)
 
@@ -574,9 +641,19 @@ chacune mise en ligne et testée avant la suivante.
   dans `sophie-chat`) alors que le MCP passe par l'horloge de la base (`account_clock`, 00107, étape 9A). Petite PR
   à part : faire passer Sophie par `account_clock` (change un comportement : redéploiement de `sophie-chat`)
 - Injection de prompt stockée : voir O0 (à traiter avant O5)
-- Journaux du serveur MCP : le SDK écrit « responseMode: 'json' drops mid-call notifications » à chaque appel
-  (avertissement sans effet, le gestionnaire étant créé à chaque requête). Bruit dans les journaux Netlify ; à
-  revoir avec le journal `mcp_tool_calls` (étape 10)
+- ~~Journaux du serveur MCP : le SDK écrit « responseMode: 'json' drops mid-call notifications » à chaque appel~~ :
+  corrigé à l'étape 10 (gestionnaire créé une seule fois)
+- Temps ajouté par le contrôle d'un appel MCP (étape 10) : lecture de l'abonnement, PUIS compteurs (leur maximum
+  dépend de l'offre), puis l'écriture du journal. Si la production le demande : une petite fonction SQL additive
+  qui rend le compte du compteur, pour lancer abonnement et compteurs en parallèle (un aller-retour de moins), et
+  l'écriture du journal après la réponse (`after` de Next, si Netlify le permet)
+- Tests d'intégration sur GitHub Actions à chaque PR (demandé le 4/12) : la même commande `npm run test:integration`
+  dans un poste GitHub avec Docker (CLI Supabase, `supabase start`), sans aucun secret de la production
+- Tests SQL (`supabase/tests/*.sql`) : les faire tourner sur la base locale (`supabase db query --local -f …`) au lieu de
+  la production, dans `npm run test:integration`. À adapter : `cron_secret.sql` teste l'appel réseau que `seed.sql`
+  coupe en local
+- Compteurs `rate_limits` : déjà verrouillés par la RLS sans règle ; retirer en plus les droits de table
+  d'`authenticated` (défense en profondeur) avec l'inventaire de l'étape O1
 - `ActionResult` redéfini dans 21 fichiers d'actions hors CRM (account, api-keys, auth, company-import,
   company-lookup, data-retention, feedback, icp, linkedin-sequences, message-style, offer, pipeline-settings,
   prospect-lists, prospection, signal-recommendation, signals, strategies, support, user-profile, whatsapp,

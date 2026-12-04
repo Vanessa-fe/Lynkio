@@ -23,8 +23,25 @@ function clientForToken(token: string) {
 export type VerifiedCaller = {
   // Contexte des services (src/lib/services) : client du jeton, utilisatrice, porte d'entrée « mcp »
   ctx: ServiceContext
-  // Ce que le SDK MCP transmet aux outils
+  // Ce que le SDK MCP transmet à la fabrique du serveur, requête par requête ; porte aussi ctx (serviceContextOf)
   authInfo: AuthInfo
+}
+
+// Le gestionnaire MCP est créé une seule fois (route /api/mcp) : il ne garde aucun contexte. Celui de chaque
+// requête voyage dans ses informations d'authentification, que le SDK transmet telles quelles à la fabrique.
+const CONTEXT_KEY = 'filonea/context'
+
+function isServiceContext(value: unknown): value is ServiceContext {
+  if (!value || typeof value !== 'object') return false
+  const candidate = value as Partial<ServiceContext>
+  return typeof candidate.userId === 'string' && candidate.via === 'mcp' && typeof candidate.supabase === 'object'
+}
+
+/** Contexte de la requête en cours ; lève une erreur s'il manque (jamais de contexte par défaut ni partagé) */
+export function serviceContextOf(authInfo: AuthInfo | undefined): ServiceContext {
+  const value = authInfo?.extra?.[CONTEXT_KEY]
+  if (!isServiceContext(value)) throw new Error('MCP request without user context')
+  return value
 }
 
 /**
@@ -56,14 +73,16 @@ export async function verifyBearer(request: Request): Promise<VerifiedCaller | n
   const accepted = acceptClaims(data.claims, Math.floor(Date.now() / 1000))
   if (!accepted) return null
 
+  const ctx: ServiceContext = { supabase, userId: accepted.userId, via: 'mcp' }
   return {
-    ctx: { supabase, userId: accepted.userId, via: 'mcp' },
+    ctx,
     authInfo: {
       token,
       // Jeton de session (V1) : pas d'application OAuth ; celles-ci arrivent à l'étape O1
       clientId: accepted.clientId ?? 'filonea-session',
       scopes: [],
       expiresAt: accepted.expiresAt,
+      extra: { [CONTEXT_KEY]: ctx },
     },
   }
 }

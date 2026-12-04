@@ -105,9 +105,9 @@ export function registerIntakeTools(server: McpServer, ctx: ServiceContext): voi
               estimatedAmount: args.estimated_amount,
             },
           })
-          if (!added.ok) return toolError(added.error.message)
+          if (!added.ok) return toolError(added.error.message, added.error.code)
           const prospect = await readProspectSummary(ctx, added.data.companyId)
-          if (!prospect.ok) return toolError('Fiche enregistrée, mais impossible de la relire : vérifie avec search_prospects')
+          if (!prospect.ok) return toolError('Fiche enregistrée, mais impossible de la relire : vérifie avec search_prospects', 'reread_failed')
           return toolResult({
             alreadyExisted: added.data.alreadyExisted,
             companyCreated: added.data.companyCreated,
