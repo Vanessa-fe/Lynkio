@@ -1,6 +1,6 @@
 # Avancement : serveur MCP de Filonea
 
-Point au **4 décembre 2026, vers 18 h (heure de Paris)**. Ce document dit où on en est, quelles décisions ont été
+Point au **4 décembre 2026, vers 23 h 15 (heure de Paris)**. Ce document dit où on en est, quelles décisions ont été
 prises et ce qui vient ensuite. Le détail de chaque étape (cas de test, migrations, résultats) est dans
 [mcp-plan.md](mcp-plan.md) ; l'avancement général du produit dans [avancement.md](avancement.md).
 
@@ -13,7 +13,8 @@ Exemple : « ajoute cette mission dans Filonea et programme une relance jeudi »
 
 Le serveur MCP est **en ligne** sur `https://filonea.fr/api/mcp` (version 0.4.0, PR #228, mise en ligne le 4/12 à
 12 h 31). Il ne s'ouvre pas encore aux utilisatrices. La protection des données des prompts (O0) et le durcissement
-des jetons OAuth (O1) sont en ligne ; il manque la page de consentement (O2), les métadonnées (O3), l'activation du
+des jetons OAuth (O1) sont en ligne ; la page de consentement (O2) est prête (PR à valider, 00112 à appliquer) ; il
+manque les métadonnées (O3), l'activation du
 serveur OAuth de Supabase (O4) et le test dans Claude (O5). Aujourd'hui, on l'appelle avec un jeton de session
 (`scripts/jeton-test.mjs`).
 
@@ -35,6 +36,7 @@ serveur OAuth de Supabase (O4) et le test dans Claude (O5). Aujourd'hui, on l'ap
 | O0 | Données des prompts neutralisées (`_shared/prompt-data.ts`) dans `sophie-chat`, `draft-message`, `company-deep-dive`, `linkedin-posts` | #234 |
 | O1 | Jetons OAuth limités à ce que fait le MCP : base (00111), 12 fonctions Edge, app Next ; tests avec un vrai jeton OAuth local | #236, #238 |
 | — | Syntaxe des fonctions Edge vérifiée par `npm run check` | #241 |
+| O2 | Page `/oauth/consent`, « Paramètres > Assistants connectés », déconnexion immédiate (00112), « Déconnexion » de l'app limitée à l'appareil | PR en cours |
 
 Chaque étape a été testée en vrai (en local puis en production) ; migrations 00098 à 00111 appliquées avec feu vert.
 
@@ -118,15 +120,36 @@ Chaque étape a été testée en vrai (en local puis en production) ; migrations
 
 ## Prochaine étape
 
-**O2 : page de consentement `/oauth/consent` et « Paramètres > Assistants connectés »** (liste et révocation).
-- Plan à écrire dans [mcp-plan.md](mcp-plan.md) et à faire valider avant de coder, avec le tableau des cas.
-- À prendre en compte : un jeton reste valable jusqu'à son expiration (≈ 1 h), même après une révocation ; la page de
-  consentement lit la demande puis donne l'accord par l'API de Supabase (parcours déjà écrit dans
-  `scripts/integration/oauth.mjs`) ; une personne pas connectée passe d'abord par `/login` en gardant la demande.
+**Mettre O2 en ligne** (ordre : 00112 avec le feu vert de Vanessa, puis le code Next par Vanessa). Rien ne change
+pour les utilisatrices avant O4, sauf « Déconnexion » qui ne ferme plus que l'appareil en cours.
 - Ensuite : O3 (métadonnées RFC 9728 pour `/api/mcp`), O4 (réglages Supabase, par Vanessa), O5 (test dans Claude ;
-  c'est là qu'on vérifiera en production le refus d'un vrai jeton OAuth).
+  c'est là qu'on vérifiera en production le refus d'un vrai jeton OAuth et le parcours de consentement).
 
 ## Détail des étapes du 4/12
+
+**O2, consentement et assistants connectés (PR en cours, branche `docs/o2-plan`)**
+- Fait : page `/oauth/consent` (nom de l'assistant, site de retour en gras, compte, ce qu'il pourra / ne pourra
+  pas faire ; « Autoriser » et « Refuser » en server actions ; essai terminé : seul « Refuser ») ; phrase « autoriser
+  un assistant » sur `/login` ; « Paramètres > Assistants connectés » (liste, « Déconnecter » avec confirmation) ;
+  00112 : `hit_my_mcp_call()` rend `session_active`, `/api/mcp` répond 401 dès que la session du jeton n'existe
+  plus ; « Déconnexion » de l'app en portée `local`.
+- Décisions : déconnexion immédiate par la base (même aller-retour, pas de temps ajouté) plutôt qu'un appel à l'API
+  Auth ; pas de logo de l'assistant (adresse choisie par lui) ; « Déconnexion » en portée `local` (choix de Vanessa
+  le 4/12) : en `global`, elle coupait aussi Claude (constaté en local : sessions OAuth supprimées, jeton de
+  rafraîchissement refusé), compromis : elle ne ferme plus les autres appareils. L'identifiant de demande de
+  Supabase n'est pas un UUID (32 caractères alphanumériques) : validation adaptée.
+- Tests : `npm run check` 282/282 (dont `consent-copy.check.ts` : chaque outil MCP a sa ligne sur la page) ;
+  `npm run test:integration` OK avec les cas O2 (`consent-checks.mjs`) et deux tests SQL de plus
+  (`mcp_session_active.sql`, `mcp_call_gate.sql` réparé : il échouait depuis O1 sur `rate_limits`). Sans la garde,
+  le test échoue bien (200 au lieu de 401). Parcours fait dans le navigateur sur la base locale : connexion qui garde
+  la demande, page, « Autoriser » (retour avec code et state), liste (heure de Paris), « Déconnecter », puis
+  « Déconnexion » de l'app sans couper un autre assistant.
+- Pas testable en production avant O4 (serveur OAuth coupé) : la page dit « Demande plus valable » et la liste est
+  vide (non vérifié en local, le serveur OAuth local est toujours actif).
+- Vu en testant (défaut déjà présent, pas corrigé) : le formulaire de connexion, envoyé avant le chargement du
+  JavaScript, part en GET avec l'e-mail et le mot de passe dans l'adresse (pas de `method="post"`). Petite PR à part.
+- Pour tester Next sur la base locale dans le navigateur : la clé PostHog vide fait planter l'hydratation en
+  développement (erreur voulue de `instrumentation-client.ts`) ; donner une clé factice.
 
 **O0, données des prompts (#234 fusionnée ; 4 fonctions redéployées par Vanessa le 4/12)**
 - Fait : `_shared/prompt-data.ts` (`promptData` : `<` et `>` remplacés par `‹` et `›`, `#` en début de ligne par

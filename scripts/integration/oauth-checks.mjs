@@ -9,7 +9,7 @@ import { prepareAccount } from './prepare.mjs'
 const OAUTH_REFUSED = 'oauth_not_allowed'
 
 /** Requête REST de la base locale avec un jeton : { status, body } */
-async function rest({ url, anonKey }, token, path, { method = 'GET', body, prefer } = {}) {
+export async function rest({ url, anonKey }, token, path, { method = 'GET', body, prefer } = {}) {
   const response = await fetch(`${url}/rest/v1/${path}`, {
     method,
     headers: {
@@ -44,7 +44,7 @@ async function edge({ url, anonKey }, token, name, body = {}) {
  * Cookie de session de l'app (@supabase/ssr : « sb-<réf>-auth-token », valeur « base64-<session en base64url> »),
  * fabriqué à la main avec un jeton : ce qu'un assistant pourrait tenter avec son jeton OAuth.
  */
-function sessionCookie(apiUrl, accessToken) {
+export function sessionCookie(apiUrl, accessToken) {
   const claims = JSON.parse(Buffer.from(accessToken.split('.')[1], 'base64url').toString())
   const session = {
     access_token: accessToken,

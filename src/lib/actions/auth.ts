@@ -190,7 +190,10 @@ export async function logout(): Promise<ActionResult> {
   try {
     const supabase = await createClient()
 
-    const { error } = await supabase.auth.signOut()
+    // Cet appareil seulement (étape O2) : la portée par défaut, « global », fermait aussi les autres appareils et
+    // les assistants connectés (Claude…), qui perdaient l'accès sans que la personne l'ait demandé. Pour couper un
+    // assistant : Paramètres > Assistants connectés.
+    const { error } = await supabase.auth.signOut({ scope: 'local' })
 
     if (error) {
       return {

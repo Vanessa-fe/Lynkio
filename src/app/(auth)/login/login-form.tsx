@@ -77,7 +77,9 @@ export function LoginForm({
       <CardHeader className="space-y-1">
         <CardTitle className="text-2xl font-bold">Connexion</CardTitle>
         <CardDescription>
-          Connectez-vous à votre compte pour accéder à votre CRM
+          {redirectTo?.startsWith('/oauth/consent')
+            ? 'Connectez-vous pour autoriser un assistant à accéder à Filonea'
+            : 'Connectez-vous à votre compte pour accéder à votre CRM'}
         </CardDescription>
       </CardHeader>
       <form onSubmit={handleSubmit(onSubmit)}>

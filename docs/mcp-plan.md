@@ -700,12 +700,118 @@ annulée. Code Next en ligne le 4/12 (PR #236). 12 fonctions Edge redéployées 
 **Ordre de mise en ligne.** Aucun jeton OAuth n'existe tant qu'O4 n'est pas fait, donc pas de risque pendant la
 mise en ligne : 00111 (ton OK), code Next (toi), 12 fonctions Edge (ton OK). O4 seulement quand les trois sont en
 ligne. Une seule PR pour O1.
-- [ ] O2 Page `/oauth/consent` + « Paramètres > Assistants connectés » (liste et révocation). À prendre en compte :
+- [x] O2 (codé et testé le 4/12, PR en cours) Page `/oauth/consent` + « Paramètres > Assistants connectés » (liste et révocation), plan détaillé ci-dessous. À prendre en compte :
       un jeton reste valable jusqu'à son expiration (≈ 1 h), même après déconnexion ou révocation (vérification de
       signature sans appel réseau, étape 7)
 - [ ] O3 Métadonnées RFC 9728 pour `https://filonea.fr/api/mcp`
 - [ ] O4 Réglages Supabase (Vanessa) : OAuth Server, Authorization Path `/oauth/consent`, DCR
 - [ ] O5 Test dans Claude avec le Compte Test, après mise en ligne
+
+### O2 — Plan détaillé (validé le 4/12, avec 00112 et « Déconnexion » en portée `local`)
+
+**But.** Une personne qui connecte Claude (ou un autre assistant) à Filonea voit une page claire qui dit **qui**
+demande l'accès, **ce qu'il pourra faire**, **vers où** elle sera renvoyée, et choisit « Autoriser » ou
+« Refuser ». Ensuite, « Paramètres > Assistants connectés » liste les assistants autorisés et permet de les
+déconnecter.
+
+**Ce que Supabase fournit (vérifié le 4/12 dans `@supabase/auth-js` 2.105, déjà installé).** Tout passe par
+`supabase.auth.oauth`, avec la session de la personne connectée, sans clé `service_role` :
+`getAuthorizationDetails(id)` (lit la demande : nom du client, adresse de retour, e-mail du compte ; ou rend
+directement l'adresse de retour si l'accord existe déjà), `approveAuthorization(id)` et `denyAuthorization(id)`
+(rendent l'adresse de retour avec le code ou l'erreur `access_denied`), `listGrants()` et
+`revokeGrant({ clientId })` (supprime les sessions de ce client et ses jetons de rafraîchissement). Le parcours
+est déjà prouvé en local dans `scripts/integration/oauth.mjs`. Aucune dépendance en plus.
+
+**1. Page `/oauth/consent?authorization_id=…`** (`src/app/oauth/consent/`, hors du groupe `(dashboard)` : page
+seule, sans menu, comme les pages de connexion)
+- Pas connectée : le middleware renvoie déjà vers `/login?redirect=/oauth/consent?authorization_id=…`, et
+  `login()` accepte ce chemin (vérifié) : la demande est gardée. Ajout : sur `/login`, une phrase « Connectez-vous
+  pour autoriser un assistant à accéder à Filonea » quand le retour prévu est `/oauth/consent`.
+- `authorization_id` vérifié avec Zod (32 caractères alphanumériques chez Supabase, pas un UUID). Demande inconnue, expirée ou déjà utilisée : message « Cette demande
+  n'est plus valable, relancez la connexion depuis votre assistant », sans détail technique.
+- Accord déjà donné à ce client : Supabase rend directement l'adresse de retour, on y renvoie sans afficher la page.
+- Compte sans accès (essai terminé, `getAccess`) : la page l'explique avec un lien vers Abonnement, seul
+  « Refuser » est proposé (le MCP refuserait de toute façon chaque appel).
+- Contenu : nom de l'assistant (tel qu'il se déclare), « Vous serez renvoyée vers **claude.ai** » (hôte de
+  l'adresse de retour, en gras : c'est la seule donnée fiable, puisque n'importe qui peut enregistrer un client
+  nommé « Claude »), le compte connecté (e-mail), ce que l'assistant **pourra** faire (chercher et lire vos fiches,
+  voir vos relances, créer une fiche, programmer une relance, noter un échange) et ce qu'il **ne pourra pas** faire
+  (rien supprimer, ni voir l'abonnement, les clés, les conversations avec Sophie, ni envoyer un message), et
+  « Vous pourrez le déconnecter à tout moment dans Paramètres > Assistants connectés ».
+- Pas de logo du client : ce serait une image chargée depuis une adresse choisie par le client (pistage, contenu
+  trompeur). Une pastille avec l'initiale à la place.
+- « Autoriser » et « Refuser » : deux server actions (`src/lib/actions/oauth-consent.ts`) qui appellent
+  `approveAuthorization` / `denyAuthorization`, puis renvoient vers l'adresse rendue par Supabase. Les server
+  actions de Next vérifient déjà l'origine de la requête (protection CSRF) ; la page ne peut pas être affichée dans
+  un cadre (`frame-ancestors 'none'`, déjà en place pour tout le site).
+- La liste « pourra / ne pourra pas » vit dans `src/lib/mcp/consent-copy.ts`, à côté des outils ; un test
+  (`npm run check`) échoue si un outil MCP est ajouté sans sa ligne dans cette liste.
+
+**2. « Paramètres > Assistants connectés »** (`/settings/assistants`, carte dans « Votre espace »)
+- Liste lue par `listGrants()` : nom, adresse de retour (hôte), date de connexion (heure de Paris).
+- « Déconnecter » avec une confirmation, puis `revokeGrant` ; la liste se recharge.
+- Aucun assistant : « Aucun assistant connecté ». Les instructions pour connecter Claude viendront en O5 (avant
+  O4, le serveur OAuth est coupé en ligne : `listGrants` répond une erreur, la page affiche alors la liste vide
+  sans planter, et l'erreur est journalisée).
+
+**3. Déconnexion immédiate (recommandé, migration 00112).** Aujourd'hui `/api/mcp` vérifie la signature du jeton
+sans appel réseau (étape 7) : après « Déconnecter », l'assistant garde l'accès jusqu'à l'expiration du jeton
+(≈ 1 h). Proposition : `hit_my_mcp_call()`, déjà appelée à chaque appel d'outil, rend en plus
+`session_active` (la session du jeton, `session_id`, existe encore dans `auth.sessions`). Si elle n'existe plus,
+`/api/mcp` répond 401 et l'assistant doit se reconnecter. Coût : une lecture par clé primaire dans le même
+aller-retour, donc pas de temps ajouté. Effet en plus : un jeton de session (`scripts/jeton-test.mjs`) s'arrête
+aussi dès la déconnexion de l'app.
+- Compatible dans les deux sens : l'ancien code Next ignore le nouveau champ ; le nouveau code traite un champ
+  absent comme « actif ». Mais c'est la réécriture d'une fonction utilisée : **ton OK au moment de la mise en ligne**.
+- Alternative écartée : appeler l'API Auth de Supabase à chaque appel (un aller-retour de plus, ≈ 100 à 300 ms).
+- Si tu préfères ne pas toucher à la base maintenant : on garde le délai d'une heure et la page le dit
+  (« l'accès s'arrête dans l'heure »).
+
+**4. À vérifier en local en premier : « Se déconnecter » de Filonea.** L'app appelle `signOut()` sans option,
+donc avec la portée `global` par défaut de Supabase : toutes les sessions du compte sont supprimées, et
+probablement aussi celles des assistants (leurs jetons de rafraîchissement). Si c'est confirmé, se déconnecter de
+Filonea sur son ordinateur déconnecterait Claude (tout de suite avec 00112, dans l'heure sans). Proposition dans ce
+cas : `signOut({ scope: 'local' })` (seulement l'appareil en cours, comme la plupart des sites) ; compromis, se
+déconnecter ne ferme plus les autres appareils. **Constaté le 4/12** (sessions OAuth supprimées, jeton de
+rafraîchissement refusé) ; **décidé** : portée `local` (la suppression du compte garde `global`).
+
+**Choix écartés.**
+- Page de consentement en composant client (le SDK redirige tout seul) : la décision passerait par le navigateur ;
+  en server action, la session et l'appel restent côté serveur, comme le reste de l'app.
+- Garder le parcours d'inscription (`/signup` → retour à la demande) : non traité en O2, une nouvelle inscrite
+  relance la connexion depuis son assistant. Les premières personnes qui connecteront un assistant ont déjà un compte.
+
+**Cas de test**
+
+| # | Situation | Attendu |
+|---|---|---|
+| 1 | Pas connectée, ouvre `/oauth/consent?authorization_id=…` | `/login` avec la demande gardée et la phrase « autoriser un assistant » ; après connexion, retour sur la page |
+| 2 | Connectée, demande valable | Page avec nom du client, hôte de retour, e-mail, liste « pourra / ne pourra pas » |
+| 3 | « Autoriser » | Renvoyée vers l'adresse du client avec `code` et `state` ; le code s'échange contre un jeton qui marche sur `/api/mcp` |
+| 4 | « Refuser » | Renvoyée vers le client avec `error=access_denied` ; aucun accord dans la liste |
+| 5 | Même client, deuxième demande | Pas de page, retour direct au client avec un code |
+| 6 | `authorization_id` absent, pas un UUID, inconnu ou déjà utilisé | Message « demande plus valable », pas d'erreur 500 |
+| 7 | Compte dont l'essai est terminé | Explication + lien Abonnement, seul « Refuser » |
+| 8 | Page affichée dans un `<iframe>` d'un autre site | Refusée par le navigateur (`frame-ancestors 'none'`) |
+| 9 | Server action appelée depuis une autre origine | Refusée par Next |
+| 10 | « Assistants connectés » après le cas 3 | L'assistant est listé avec sa date |
+| 11 | « Déconnecter » | Retiré de la liste ; le jeton de rafraîchissement ne marche plus |
+| 12 | Appel `/api/mcp` avec le jeton d'accès juste après le cas 11 | 401 tout de suite (avec 00112) ; sans 00112 : marche jusqu'à l'expiration |
+| 13 | Compte A ne voit ni ne peut déconnecter l'assistant du compte B | Liste de A vide ; `revokeGrant` avec l'id du client de B sans effet sur B |
+| 14 | Jeton de session normal (`jeton-test.mjs`) | Marche ; après déconnexion de l'app, 401 (avec 00112) |
+| 18 | « Se déconnecter » de Filonea avec un assistant connecté | Constaté puis décidé (point 4) |
+| 15 | Serveur OAuth coupé (production avant O4) | « Assistants connectés » vide, sans plantage |
+| 16 | Nouvel outil MCP sans ligne dans `consent-copy.ts` | `npm run check` échoue |
+| 17 | Session ouverte avec un jeton OAuth (cookie fabriqué) sur `/oauth/consent` | Traité comme pas connecté (garde d'O1) : `/login` |
+
+**Comment on teste.** `npm run test:integration` (base locale, serveur OAuth local) : cas 3 à 6 et 10 à 15 par
+l'API, plus le rendu de la page (cas 1, 2, 6, 17) par des requêtes HTTP avec cookie ; test SQL de 00112 sur la base
+locale. Puis le parcours complet **dans le navigateur** : Next local branché sur la base locale, un compte local,
+clic sur « Autoriser » puis « Déconnecter ». En production, rien de testable avant O4 (serveur OAuth coupé) : la page
+s'ouvre et dit « demande plus valable », la carte affiche « Aucun assistant connecté » ; le vrai parcours en O5.
+
+**Ordre de mise en ligne.** Une seule PR. 00112 (ton OK au moment de la mise en ligne), puis le code Next (toi).
+Rien ne change pour les utilisatrices avant O4.
 
 ---
 
@@ -739,6 +845,8 @@ ligne. Une seule PR pour O1.
 - Entrée ou sortie du suivi : la démarche puis la note de chronologie, en deux écritures. Si la note échoue, la
   démarche est enregistrée sans elle (échec journalisé). Même option que pour les dirigeants : une fonction SQL
   additive si on veut le tout ou rien
+- Formulaire de connexion sans `method="post"` : envoyé avant le chargement du JavaScript (réseau lent, page qui
+  plante), il part en GET avec l'e-mail et le mot de passe dans l'adresse (vu en local le 4/12, étape O2)
 - Formulaire d'entreprise : « Commencer à prospecter » décoché avec une étape autre que celle d'arrivée → la
   fiche est quand même en démarche (trigger `engage_on_stage`, règle voulue). L'écran ne le signale pas
 - Provenance d'une fiche formulée à quatre endroits (badge, « Pourquoi cette entreprise », « Ajoutée le… », résumé

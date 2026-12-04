@@ -72,8 +72,11 @@ BEGIN
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
 
-  -- La table des compteurs reste illisible
-  IF EXISTS (SELECT 1 FROM public.rate_limits) THEN RAISE EXCEPTION 'ÉCHEC : la table des compteurs est lisible'; END IF;
+  -- La table des compteurs reste illisible (aucune ligne sous la RLS, ou droit refusé depuis 00111)
+  BEGIN
+    IF EXISTS (SELECT 1 FROM public.rate_limits) THEN RAISE EXCEPTION 'ÉCHEC : la table des compteurs est lisible'; END IF;
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
 END;
 $$;
 
