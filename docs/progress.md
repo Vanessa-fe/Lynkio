@@ -83,8 +83,8 @@ appliquées avec feu vert.
 
 ## Ce qui reste (dette et améliorations notées)
 
-- **Temps ajouté par le contrôle d'un appel** : contrôle en un aller-retour (#231, 00110 appliquée). Reste à mesurer en production après la mise en ligne, et à vérifier les régions de Netlify
-  et de Supabase.
+- **Temps ajouté par le contrôle d'un appel** : contrôle en un aller-retour (#231, 00110 appliquée). Mesuré en production le 4/12. Les régions de Netlify sont payantes :
+  pas de changement pour l'instant ; Vanessa envisage plus tard un VPS (Next près de Supabase, à Londres).
 - Faire tourner `npm run test:integration` sur GitHub Actions à chaque PR ; y passer aussi les tests SQL
   (`cron_secret.sql` à adapter).
 - Sophie calcule encore ses heures avec Paris écrit en dur : la faire passer par l'horloge du compte.
@@ -93,6 +93,20 @@ appliquées avec feu vert.
 - Le reste de la dette est listé dans [mcp-plan.md](mcp-plan.md#dette-technique-repérée-non-corrigée-sauf-mention).
 
 ## Prochaine étape
+
+**O0, données des prompts (branche `fix/o0-prompt-data`, PR à fusionner ; redéploiement à faire avec le feu vert)**
+- Fait : `_shared/prompt-data.ts` (`promptData` : `<` et `>` remplacés par `‹` et `›`, `#` en début de ligne par
+  `＃` ; `promptLine` : en plus, tout sur une ligne). Branché dans `sophie-chat` (consignes, résumé, choix des
+  outils), `draft-message` (contenu de chaque section, champs d'une ligne, règle « données » étendue à la fiche et
+  au destinataire), `company-deep-dive` (bloc entreprise et profil) et `linkedin-posts` (texte des posts).
+- Décisions : neutraliser plutôt que refuser (l'IA lit toujours la donnée) ; `signal-advisor`,
+  `strategy-assistant` (réglages de la freelance seulement) et `sophie-digest` (nombres) laissés tels quels.
+  Compromis : un vrai `<` tapé par l'utilisatrice arrive à l'IA sous la forme `‹`.
+- Tests : `prompt-data.check.ts` (7 tests, dont un prompt complet de Sophie et de `draft-message` piégés),
+  `npm run check` 271/271, typecheck OK. Pas encore testé en ligne : il faut redéployer.
+- À la mise en ligne (feu vert de Vanessa) : redéployer `sophie-chat`, `draft-message`, `company-deep-dive`,
+  `linkedin-posts`, puis un message à Sophie et un brouillon sur le Compte Test.
+- Ensuite : O1 à O5 (OAuth).
 
 **Contrôle des appels en un aller-retour (#231 fusionnée ; 00110 appliquée en production le 4/12)**
 - Fait : `hit_my_mcp_call()` (00110, additive) compte l'appel (minute, jour ; mêmes seaux qu'avant) et rend
