@@ -1,6 +1,6 @@
 # Avancement : serveur MCP de Filonea
 
-Point au **4 décembre 2026, vers 23 h 30 (heure de Paris)**. Ce document dit où on en est, quelles décisions ont été
+Point au **4 décembre 2026, vers 23 h 50 (heure de Paris)**. Ce document dit où on en est, quelles décisions ont été
 prises et ce qui vient ensuite. Le détail de chaque étape (cas de test, migrations, résultats) est dans
 [mcp-plan.md](mcp-plan.md) ; l'avancement général du produit dans [avancement.md](avancement.md).
 
@@ -13,8 +13,8 @@ Exemple : « ajoute cette mission dans Filonea et programme une relance jeudi »
 
 Le serveur MCP est **en ligne** sur `https://filonea.fr/api/mcp` (version 0.4.0, PR #228, mise en ligne le 4/12 à
 12 h 31). Il ne s'ouvre pas encore aux utilisatrices. La protection des données des prompts (O0) et le durcissement
-des jetons OAuth (O1) sont en ligne ; la page de consentement et « Assistants connectés » (O2) sont en ligne ; il
-manque les métadonnées (O3), l'activation du
+des jetons OAuth (O1) sont en ligne ; la page de consentement et « Assistants connectés » (O2) sont en ligne ; les métadonnées (O3) sont en
+PR ; il manque l'activation du
 serveur OAuth de Supabase (O4) et le test dans Claude (O5). Aujourd'hui, on l'appelle avec un jeton de session
 (`scripts/jeton-test.mjs`).
 
@@ -120,11 +120,27 @@ Chaque étape a été testée en vrai (en local puis en production) ; migrations
 
 ## Prochaine étape
 
-**O3 : métadonnées RFC 9728 pour `https://filonea.fr/api/mcp`** (plan à écrire et à valider). Ensuite O4 (réglages
+**O3 : métadonnées RFC 9728** (plan validé le 4/12, PR ouverte, pas de migration ni de fonction Edge) : lancer
+`npm run test:integration` sur le Mac, fusionner, mettre en ligne, puis vérifier en ligne le document et le 401.
+Ensuite O4 (réglages
 Supabase, par Vanessa : OAuth Server, Authorization Path `/oauth/consent`, DCR), puis O5 (test dans Claude ; c'est là
 qu'on vérifiera en production le parcours de consentement et le refus d'un vrai jeton OAuth).
 
 ## Détail des étapes du 4/12
+
+**O3, métadonnées OAuth du serveur MCP (PR en cours)**
+- Fait : `/.well-known/oauth-protected-resource/api/mcp` (RFC 9728 : `resource`, `authorization_servers` = Supabase
+  `/auth/v1`, `bearer_methods_supported`, CORS ouvert, cache 1 h) ; le 401 de `/api/mcp` donne son adresse
+  (`resource_metadata`). Logique pure dans `src/lib/mcp/resource-metadata.ts`.
+- Décisions : adresses construites depuis `SITE_URL` et `NEXT_PUBLIC_SUPABASE_URL`, jamais depuis l'hôte de la
+  requête (un `Host` trafiqué ne change rien) ; pas de document à la racine (la RFC lie le document à l'adresse exacte
+  de la ressource) ; pas de `scopes_supported` (nos droits viennent de la RLS et d'O1) ; pas de `@supabase/server`
+  (pensé pour Deno, un paquet de plus pour 30 lignes).
+- Point ouvert : la spec MCP demande de vérifier que le jeton a été émis pour `/api/mcp` (RFC 8707) ; les jetons
+  Supabase ont toujours `aud = authenticated`. Risque faible grâce à O1. À vérifier en O5 sur un vrai jeton.
+- Tests : `npm run check` 287/287 ; route vérifiée avec `next dev` (cas 1 à 6 et 10) ;
+  `scripts/integration/metadata-checks.mjs` ajouté au test d'intégration, pas encore lancé (pas de Docker dans le
+  cloud).
 
 **O2, consentement et assistants connectés (PR #243) : en ligne le 4/12**
 - Fait : page `/oauth/consent` (nom de l'assistant, site de retour en gras, compte, ce qu'il pourra / ne pourra

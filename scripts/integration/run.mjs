@@ -39,6 +39,7 @@ import { startLatencyProxy } from './latency-proxy.mjs'
 import { countOwnCallLog, ownCallLog, prepareAccount, prepareAccounts } from './prepare.mjs'
 import { checkOAuth } from './oauth-checks.mjs'
 import { checkConsent } from './consent-checks.mjs'
+import { checkResourceMetadata } from './metadata-checks.mjs'
 
 const ROOT = new URL('../../', import.meta.url).pathname
 const PORT = 3100
@@ -159,8 +160,9 @@ async function main() {
     const consent = await checkConsent(local, { mcpUrl: MCP_URL, appUrl: `http://localhost:${PORT}`, appApiUrl: apiUrl })
     const gateSql = runSqlTest('supabase/tests/mcp_call_gate.sql', 'Contrôle MCP : tous les tests passent')
     const sessionSql = runSqlTest('supabase/tests/mcp_session_active.sql', 'Session MCP : tous les tests passent')
+    const metadata = await checkResourceMetadata(local, { mcpUrl: MCP_URL, appUrl: `http://localhost:${PORT}`, appApiUrl: apiUrl })
 
-    const ok = isolation.ok && logProblems.length === 0 && inactive && oauth && oauthSql && consent && gateSql && sessionSql
+    const ok = isolation.ok && logProblems.length === 0 && inactive && oauth && oauthSql && consent && gateSql && sessionSql && metadata
     console.log(ok ? '\nTests d’intégration : OK' : '\nTests d’intégration : ÉCHEC')
     process.exitCode = ok ? 0 : 1
   } catch (error) {

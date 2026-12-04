@@ -2,7 +2,7 @@
 // Lancer : node --experimental-strip-types --test src/lib/__checks__/mcp-bearer.check.ts
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { acceptClaims, bearerToken, INVALID_TOKEN, WWW_AUTHENTICATE } from '../mcp/bearer.ts'
+import { acceptClaims, bearerToken, INVALID_TOKEN, wwwAuthenticate } from '../mcp/bearer.ts'
 
 const now = 1_800_000_000
 const user = { sub: '00000000-0000-4000-8000-000000000001', role: 'authenticated', aud: 'authenticated', exp: now + 3600 }
@@ -40,6 +40,7 @@ test('jeton expiré, sans identifiant, mauvaise audience ou vide : refusé (M2)'
 
 test('refus : le motif seul, sans description de la raison', () => {
   assert.equal(INVALID_TOKEN, 'invalid_token')
-  assert.equal(WWW_AUTHENTICATE, 'Bearer realm="filonea", error="invalid_token"')
-  assert.doesNotMatch(WWW_AUTHENTICATE, /error_description/)
+  const header = wwwAuthenticate('https://filonea.fr/.well-known/oauth-protected-resource/api/mcp')
+  assert.match(header, /^Bearer realm="filonea", error="invalid_token", resource_metadata="/)
+  assert.doesNotMatch(header, /error_description/)
 })
