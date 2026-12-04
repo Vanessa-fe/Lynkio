@@ -1,6 +1,6 @@
 # Avancement : serveur MCP de Filonea
 
-Point au **4 décembre 2026, vers 15 h (heure de Paris)**. Ce document dit où on en est, quelles décisions ont été
+Point au **4 décembre 2026, vers 18 h (heure de Paris)**. Ce document dit où on en est, quelles décisions ont été
 prises et ce qui vient ensuite. Le détail de chaque étape (cas de test, migrations, résultats) est dans
 [mcp-plan.md](mcp-plan.md) ; l'avancement général du produit dans [avancement.md](avancement.md).
 
@@ -12,8 +12,10 @@ Exemple : « ajoute cette mission dans Filonea et programme une relance jeudi »
 ## Où on en est
 
 Le serveur MCP est **en ligne** sur `https://filonea.fr/api/mcp` (version 0.4.0, PR #228, mise en ligne le 4/12 à
-12 h 31). Il ne s'ouvre pas encore aux utilisatrices : il manque l'accès par OAuth (O1 à O5) et la protection des
-données des prompts (O0). Aujourd'hui, on l'appelle avec un jeton de session du Compte Test (`scripts/jeton-test.mjs`).
+12 h 31). Il ne s'ouvre pas encore aux utilisatrices. La protection des données des prompts (O0) et le durcissement
+des jetons OAuth (O1) sont en ligne ; il manque la page de consentement (O2), les métadonnées (O3), l'activation du
+serveur OAuth de Supabase (O4) et le test dans Claude (O5). Aujourd'hui, on l'appelle avec un jeton de session
+(`scripts/jeton-test.mjs`).
 
 ### Ce qui est fait (2 au 4 décembre)
 
@@ -29,9 +31,12 @@ données des prompts (O0). Aujourd'hui, on l'appelle avec un jeton de session du
 | 9A | Écritures datées : `schedule_follow_up`, `log_interaction` ; horloge du compte (`account_clock`) | #226 |
 | 9B | `create_prospect` : entreprise, personne ou les deux, avec la mission, en une seule écriture | #227 |
 | 10 | Limites par offre, compte inactif refusé, journal des appels `mcp_tool_calls` (sans les arguments) ; tests d'intégration sur une base Supabase locale | #228 |
+| 10 bis | Contrôle d'un appel en un aller-retour (`hit_my_mcp_call`, 00110) ; journal écrit après la réponse | #231 |
+| O0 | Données des prompts neutralisées (`_shared/prompt-data.ts`) dans `sophie-chat`, `draft-message`, `company-deep-dive`, `linkedin-posts` | #234 |
+| O1 | Jetons OAuth limités à ce que fait le MCP : base (00111), 12 fonctions Edge, app Next ; tests avec un vrai jeton OAuth local | #236, #238 |
+| — | Syntaxe des fonctions Edge vérifiée par `npm run check` | #241 |
 
-Chaque étape a été testée en vrai (Compte Test, en local puis en production) ; migrations 00098 à 00109
-appliquées avec feu vert.
+Chaque étape a été testée en vrai (en local puis en production) ; migrations 00098 à 00111 appliquées avec feu vert.
 
 ### Les outils du serveur
 
@@ -52,8 +57,19 @@ appliquées avec feu vert.
 - Un refus de jeton ne dit que « invalid_token », jamais la raison.
 - Une personne qui ne souhaite plus être contactée n'a aucune coordonnée dans les réponses, et tout message sortant
   vers elle est refusé par la base.
-- Les données écrites par un assistant (qui peuvent venir d'une page web) seront traitées comme des données dans
-  les prompts de Sophie avant l'ouverture aux utilisatrices (O0).
+- Les données écrites par un assistant (qui peuvent venir d'une page web) sont traitées comme des données dans les
+  prompts de Sophie : délimiteurs neutralisés plutôt que refusés (O0).
+- Un jeton OAuth (claim `client_id`) ne fait que ce que font les outils MCP (O1) :
+  - base : règles RLS **restrictives** sur toutes les tables (lire/ajouter/modifier le CRM, jamais supprimer ;
+    lecture seule des réglages lus par le score ; 28 tables fermées), garde dans 10 fonctions `SECURITY DEFINER` ;
+  - la liste autorisée suit aussi les déclencheurs lancés par une écriture du MCP (score, signaux du site) : sans
+    eux, le score d'une fiche créée par un assistant changeait sans erreur ;
+  - fonctions Edge : 403 `oauth_not_allowed` ; app : un cookie avec un jeton OAuth = pas connecté ;
+  - API Auth (mot de passe, e-mail, MFA) : déjà fermée par Supabase (2.198+), rien à faire ;
+  - écartés : un contrôle global `db_pre_request` (une erreur casserait toute l'app) et un hook de jeton (ne bloque
+    pas l'API REST).
+- Toute nouvelle table ou fonction `SECURITY DEFINER` doit avoir une décision pour les jetons OAuth : sinon
+  `supabase/tests/oauth_hardening.sql` échoue.
 
 **Règles métier**
 - Une seule règle des doublons (SIREN, site, même nom), partagée par l'app, Sophie, l'import et le MCP.
@@ -72,14 +88,22 @@ appliquées avec feu vert.
 - Depuis le 4/12, Claude fusionne les PR dont la conception est validée et les tests réussis ; Vanessa met en ligne
   (`git pull --ff-only`, `scripts/mettre-en-ligne.sh --verifier`, puis `--prod`).
 - Les heures sont données en heure de Paris.
+- Avant de redéployer une fonction Edge : `npm run check` (il vérifie leur syntaxe, que le typecheck ne couvre pas).
+  Commande : `npx supabase@2 functions deploy <nom> --project-ref kifzcqxasqpcstujihqt --use-api`.
+- Navigateur intégré : sur `localhost`, session du Compte Test ; sur `filonea.fr`, session du compte de Vanessa.
+  En ligne, lectures seulement, sauf accord.
 
 ## Tests
 
-- `npm run check` : 263 tests des règles pures.
+- `npm run check` : 278 tests (règles pures, syntaxe des fonctions Edge).
 - `npm run test:integration` : base Supabase **locale** (Docker), sans lien avec la production. Remet la base à zéro,
-  lance Next branché sur elle (avec 60 ms de retard par échange, comme en ligne), crée trois comptes et vérifie
-  l'isolation des comptes (40 appels entrelacés), le journal de chaque compte et le refus d'un compte en essai expiré.
-- Tests SQL (`supabase/tests/*.sql`) : encore lancés sur la base en ligne, dans des transactions annulées.
+  relance les fonctions Edge locales, lance Next branché sur elle (avec 60 ms de retard par échange, comme en ligne),
+  crée quatre comptes et vérifie l'isolation des comptes (40 appels entrelacés), le journal de chaque compte, le refus
+  d'un compte en essai expiré, puis un **vrai jeton OAuth** du serveur OAuth local : outils MCP permis (score
+  identique), tout le reste refusé ; enfin `supabase/tests/oauth_hardening.sql`.
+  La base locale doit tourner avec la même version d'Auth que la production (2.199, `supabase/.temp/gotrue-version`)
+  et le serveur OAuth local activé (`supabase/config.toml`, local seulement).
+- Autres tests SQL (`supabase/tests/*.sql`) : encore lancés sur la base en ligne, dans des transactions annulées.
 
 ## Ce qui reste (dette et améliorations notées)
 
@@ -93,6 +117,16 @@ appliquées avec feu vert.
 - Le reste de la dette est listé dans [mcp-plan.md](mcp-plan.md#dette-technique-repérée-non-corrigée-sauf-mention).
 
 ## Prochaine étape
+
+**O2 : page de consentement `/oauth/consent` et « Paramètres > Assistants connectés »** (liste et révocation).
+- Plan à écrire dans [mcp-plan.md](mcp-plan.md) et à faire valider avant de coder, avec le tableau des cas.
+- À prendre en compte : un jeton reste valable jusqu'à son expiration (≈ 1 h), même après une révocation ; la page de
+  consentement lit la demande puis donne l'accord par l'API de Supabase (parcours déjà écrit dans
+  `scripts/integration/oauth.mjs`) ; une personne pas connectée passe d'abord par `/login` en gardant la demande.
+- Ensuite : O3 (métadonnées RFC 9728 pour `/api/mcp`), O4 (réglages Supabase, par Vanessa), O5 (test dans Claude ;
+  c'est là qu'on vérifiera en production le refus d'un vrai jeton OAuth).
+
+## Détail des étapes du 4/12
 
 **O0, données des prompts (#234 fusionnée ; 4 fonctions redéployées par Vanessa le 4/12)**
 - Fait : `_shared/prompt-data.ts` (`promptData` : `<` et `>` remplacés par `‹` et `›`, `#` en début de ligne par
@@ -156,9 +190,3 @@ appliquées avec feu vert.
   médiane 599 ms (285 à 1 023). Vu du navigateur : 774 ms pour un appel, 215 ms pour la liste des outils (sans
   contrôle ni base). Pas de série « avant » comparable en production (deux appels isolés : 816 et 1 476 ms) : le gain
   exact n'est pas chiffré. Prochain levier : les régions de Netlify et de Supabase (Londres).
-
-**Ensuite, au choix de Vanessa :** O0, les données des prompts (neutraliser les délimiteurs dans tout texte placé
-dans un prompt de Sophie : `sophie-chat`, `draft-message`, `company-deep-dive`), obligatoire avant l'ouverture.
-
-Ensuite : **O1 à O5**, l'accès par OAuth (durcissement, page de consentement, « Assistants connectés »,
-métadonnées, réglages Supabase), puis le test dans Claude avec le Compte Test.
