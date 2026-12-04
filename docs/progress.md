@@ -94,7 +94,7 @@ appliquées avec feu vert.
 
 ## Prochaine étape
 
-**O0, données des prompts (branche `fix/o0-prompt-data`, PR à fusionner ; redéploiement à faire avec le feu vert)**
+**O0, données des prompts (#234 fusionnée ; 4 fonctions redéployées par Vanessa le 4/12)**
 - Fait : `_shared/prompt-data.ts` (`promptData` : `<` et `>` remplacés par `‹` et `›`, `#` en début de ligne par
   `＃` ; `promptLine` : en plus, tout sur une ligne). Branché dans `sophie-chat` (consignes, résumé, choix des
   outils), `draft-message` (contenu de chaque section, champs d'une ligne, règle « données » étendue à la fiche et
@@ -103,9 +103,10 @@ appliquées avec feu vert.
   `strategy-assistant` (réglages de la freelance seulement) et `sophie-digest` (nombres) laissés tels quels.
   Compromis : un vrai `<` tapé par l'utilisatrice arrive à l'IA sous la forme `‹`.
 - Tests : `prompt-data.check.ts` (7 tests, dont un prompt complet de Sophie et de `draft-message` piégés),
-  `npm run check` 271/271, typecheck OK. Pas encore testé en ligne : il faut redéployer.
-- À la mise en ligne (feu vert de Vanessa) : redéployer `sophie-chat`, `draft-message`, `company-deep-dive`,
-  `linkedin-posts`, puis un message à Sophie et un brouillon sur le Compte Test.
+  `npm run check` 271/271, typecheck OK. 
+- En ligne le 4/12 : `sophie-chat`, `draft-message`, `company-deep-dive`, `linkedin-posts` redéployées. Vérifié
+  sur le Compte Test (fiche IMPACT & CO) : Sophie répond avec les bonnes données (« & » intact) et un brouillon
+  d'e-mail est rédigé normalement (non enregistré).
 - Ensuite : O1 à O5 (OAuth).
 
 **Contrôle des appels en un aller-retour (#231 fusionnée ; 00110 appliquée en production le 4/12)**
