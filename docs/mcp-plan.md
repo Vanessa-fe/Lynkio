@@ -580,7 +580,7 @@ chacune mise en ligne et testée avant la suivante.
       | texte ordinaire (accents, guillemets, emoji) | les deux | inchangé |
       | prompt complet de chaque fonction avec une donnée piégée | assemblage | une seule balise fermante par bloc, aucune
         section `## ` en plus |
-- [x] O1 (codé et testé le 4/12, à mettre en ligne) Durcissement : RLS restrictive pour les jetons avec `client_id` (aucun `DELETE`, tables CRM seulement),
+- [x] O1 (en ligne le 4/12) Durcissement : RLS restrictive pour les jetons avec `client_id` (aucun `DELETE`, tables CRM seulement),
       garde dans les fonctions Supabase sensibles, inventaire des RPC `SECURITY DEFINER`, API Auth vérifiée.
       Plan détaillé ci-dessous (validé le 4/12).
 
@@ -695,7 +695,7 @@ permet pas : jeton signé avec la clé locale et `client_id` ajouté, en le disa
 - `npm run check` 276/276, typecheck et lint OK ; Compte Test toujours connecté dans l'aperçu.
 
 **En ligne.** 00111 appliquée en production le 4/12 (feu vert de Vanessa) ; test SQL réussi en ligne, transaction
-annulée. Code Next en ligne le 4/12 (PR #236). Restent les 12 fonctions Edge.
+annulée. Code Next en ligne le 4/12 (PR #236). 12 fonctions Edge redéployées le 4/12 (deux après le correctif #238).
 
 **Ordre de mise en ligne.** Aucun jeton OAuth n'existe tant qu'O4 n'est pas fait, donc pas de risque pendant la
 mise en ligne : 00111 (ton OK), code Next (toi), 12 fonctions Edge (ton OK). O4 seulement quand les trois sont en

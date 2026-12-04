@@ -109,7 +109,7 @@ appliquées avec feu vert.
   d'e-mail est rédigé normalement (non enregistré).
 - Ensuite : O1 à O5 (OAuth).
 
-**O1, durcissement des jetons OAuth (PR #236, codée et testée le 4/12 ; à mettre en ligne)**
+**O1, durcissement des jetons OAuth (PR #236 et #238) : en ligne le 4/12**
 - Fait : 00111 (`is_oauth_client()`, règles RLS restrictives sur les 44 tables, garde dans 10 fonctions
   `SECURITY DEFINER`, droits retirés sur `rate_limits`) ; garde `_shared/oauth-guard.ts` dans 12 fonctions Edge ;
   `getAuthUser` et le middleware traitent un cookie avec jeton OAuth comme « pas connecté ».
@@ -125,9 +125,19 @@ appliquées avec feu vert.
 - PR #236 fusionnée le 4/12 à 17 h 12 (16 h 12 UTC) ; code Next mis en ligne par Vanessa. Vérifié en ligne le 4/12 :
   tableau de bord ouvert avec une session normale, `/api/mcp` répond (`whoami` et `search_prospects` en 200, sans
   écriture).
-- Reste : redéploiement des 12 fonctions Edge (ton OK au moment de le faire). Le refus d'un vrai jeton OAuth en
-  production (base, fonctions Edge, cookie, API Auth) ne pourra être vérifié qu'en O5, une fois le serveur OAuth
-  activé (O4).
+- 12 fonctions Edge redéployées le 4/12 vers 18 h 30 (17 h 30 UTC), feu vert de Vanessa. Incident : le script
+  d'ajout de la garde avait placé l'import au milieu d'un import sur plusieurs lignes dans `company-deep-dive` et
+  `signal-advisor` ; Supabase a refusé leur déploiement (l'ancienne version est restée en ligne, rien de cassé).
+  Corrigé par #238, puis redéployées. Ni le typecheck (qui ne couvre pas `supabase/functions`) ni le test local
+  (qui n'appelle pas ces deux fonctions) ne l'avaient vu ; la syntaxe de toutes les fonctions a été vérifiée avec
+  l'analyseur TypeScript.
+- Vérifié en ligne : les 12 fonctions actives avec leur nouvelle version ; avec une session normale,
+  `sophie-digest` passe la garde (404 « Bilan introuvable » pour un bilan inexistant), `company-deep-dive` et
+  `signal-advisor` démarrent et répondent (demande vide refusée normalement).
+- Reste : le refus d'un vrai jeton OAuth en production (base, fonctions Edge, cookie, API Auth) ne pourra être
+  vérifié qu'en O5, une fois le serveur OAuth activé (O4).
+- Idée (non faite, à proposer) : ajouter à `npm run check` une vérification de syntaxe de `supabase/functions`
+  (analyseur TypeScript, déjà installé), pour attraper ce genre d'erreur avant un déploiement.
   Aucun jeton OAuth n'existe avant O4, donc l'ordre est sans risque.
 - Ensuite : O2 (page `/oauth/consent` et « Assistants connectés »).
 
