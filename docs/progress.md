@@ -109,6 +109,11 @@ appliquées avec feu vert.
   d'e-mail est rédigé normalement (non enregistré).
 - Ensuite : O1 à O5 (OAuth).
 
+**O1, durcissement des jetons OAuth : plan écrit le 4/12, en attente de validation**
+- Plan et cas de test : [mcp-plan.md](mcp-plan.md#o1--plan-détaillé-412-à-valider). Constat : l'API Auth
+  refuse déjà les jetons OAuth (Auth v2.199.0) ; restent l'API REST de la base (00111 : RLS restrictive, garde
+  dans 11 fonctions `SECURITY DEFINER`), 12 fonctions Edge et l'app Next (cookie fabriqué).
+
 **Contrôle des appels en un aller-retour (#231 fusionnée ; 00110 appliquée en production le 4/12)**
 - Fait : `hit_my_mcp_call()` (00110, additive) compte l'appel (minute, jour ; mêmes seaux qu'avant) et rend
   l'abonnement, en un seul aller-retour au lieu de deux ; la décision reste dans Next (`getAccess`, `PLAN_LIMITS`).
