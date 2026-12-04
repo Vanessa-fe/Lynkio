@@ -83,9 +83,9 @@ appliquées avec feu vert.
 
 ## Ce qui reste (dette et améliorations notées)
 
-- **Temps ajouté par le contrôle d'un appel** : environ 0,6 s en production (2 allers-retours vers la base),
-  plus l'écriture du journal. À optimiser : une seule requête pour l'abonnement et les compteurs, journal écrit après
-  la réponse, vérifier les régions de Netlify et de Supabase.
+- **Temps ajouté par le contrôle d'un appel** : PR « contrôle en un aller-retour » (migration 00110, en attente du
+  feu vert de Vanessa). Reste à mesurer en production après la mise en ligne, et à vérifier les régions de Netlify
+  et de Supabase.
 - Faire tourner `npm run test:integration` sur GitHub Actions à chaque PR ; y passer aussi les tests SQL
   (`cron_secret.sql` à adapter).
 - Sophie calcule encore ses heures avec Paris écrit en dur : la faire passer par l'horloge du compte.
@@ -95,11 +95,20 @@ appliquées avec feu vert.
 
 ## Prochaine étape
 
-**À décider par Vanessa :**
-1. **Optimiser le contrôle des appels** (recommandé d'abord) : petit chantier, gain mesurable tout de suite avec les
-   mêmes appels de test.
-2. **O0, les données des prompts** : neutraliser les délimiteurs dans tout texte placé dans un prompt de Sophie
-   (`sophie-chat`, `draft-message`, `company-deep-dive`), obligatoire avant l'ouverture.
+**Contrôle des appels en un aller-retour (PR ouverte, non fusionnée)**
+- Fait : `hit_my_mcp_call()` (00110, additive) compte l'appel (minute, jour ; mêmes seaux qu'avant) et rend
+  l'abonnement, en un seul aller-retour au lieu de deux ; la décision reste dans Next (`getAccess`, `PLAN_LIMITS`).
+  Le journal est écrit après la réponse (`after` de Next) ; la durée notée reste celle de l'appel.
+- Décisions : la règle d'accès n'est pas recopiée en SQL (une seule source, `getAccess`) ; compromis, un compte sans
+  accès fait aussi monter ses compteurs (sans effet). Base injoignable : on laisse passer, comme avant.
+- Tests : `npm run check`, `npm run test:integration` (journal relu jusqu'à 5 s, puisqu'il arrive après la réponse),
+  `supabase/tests/mcp_call_gate.sql` sur la base locale : OK.
+- **Ordre de mise en ligne : appliquer 00110 AVANT de publier le code** (sans elle, le contrôle échoue et laisse
+  tout passer). Puis vérifier en production : temps d'un appel, et que les lignes du journal arrivent bien (after
+  sous Netlify).
+
+**Ensuite, au choix de Vanessa :** O0, les données des prompts (neutraliser les délimiteurs dans tout texte placé
+dans un prompt de Sophie : `sophie-chat`, `draft-message`, `company-deep-dive`), obligatoire avant l'ouverture.
 
 Ensuite : **O1 à O5**, l'accès par OAuth (durcissement, page de consentement, « Assistants connectés »,
 métadonnées, réglages Supabase), puis le test dans Claude avec le Compte Test.

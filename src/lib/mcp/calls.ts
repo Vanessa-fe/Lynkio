@@ -64,10 +64,35 @@ export type GateInput = {
   // Règle d'accès de l'app (getAccess) : compte offert, abonnement, essai en cours
   accessAllowed: boolean
   accessMessage: string
-  // Compteurs de la base (hit_my_rate_limit) : encore sous la limite de la minute, du jour
+  // Compteurs de la base (hit_my_mcp_call) : encore sous la limite de la minute, du jour
   minuteOk: boolean
   dayOk: boolean
   limits: { perMinute: number; perDay: number }
+}
+
+/** Abonnement tel que hit_my_mcp_call le rend (mêmes champs que BillingState de lib/billing.ts) */
+export type GateBilling = { exempt: boolean; plan: string | null; status: string | null; trial_ends_at: string }
+
+/** Réponse de hit_my_mcp_call (00110) : l'abonnement (null sans ligne) et les appels comptés dans chaque fenêtre */
+export type CallGateState = { billing: GateBilling | null; minuteHits: number; dayHits: number }
+
+const isCount = (value: unknown): value is number => typeof value === 'number' && Number.isInteger(value) && value >= 0
+const isTextOrNull = (value: unknown): value is string | null => value === null || typeof value === 'string'
+
+/** Lit la réponse de hit_my_mcp_call ; null si elle est illisible (l'appelant laisse alors passer, voir gate.ts) */
+export function callGateStateOf(raw: unknown): CallGateState | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null
+  const { billing, minute_hits, day_hits } = raw as { billing?: unknown; minute_hits?: unknown; day_hits?: unknown }
+  if (!isCount(minute_hits) || !isCount(day_hits)) return null
+  if (billing === null || billing === undefined) return { billing: null, minuteHits: minute_hits, dayHits: day_hits }
+  if (typeof billing !== 'object' || Array.isArray(billing)) return null
+  const b = billing as Record<string, unknown>
+  if (typeof b.exempt !== 'boolean' || !isTextOrNull(b.plan) || !isTextOrNull(b.status) || typeof b.trial_ends_at !== 'string') return null
+  return {
+    billing: { exempt: b.exempt, plan: b.plan, status: b.status, trial_ends_at: b.trial_ends_at },
+    minuteHits: minute_hits,
+    dayHits: day_hits,
+  }
 }
 
 export type GateDecision = { allowed: true } | { allowed: false; code: 'account_inactive' | 'rate_limited'; message: string }
