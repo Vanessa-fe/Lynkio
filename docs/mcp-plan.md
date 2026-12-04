@@ -432,6 +432,12 @@ chacune mise en ligne et testée avant la suivante.
     - Vrais tests le 4/12 vers 10 h 20 (heure de Paris), avant 00108, Compte Test, fiches d'essai supprimées : P1,
       P2, P4 à P8 réussis. P3 et P9 après l'application de 00108 (la fonction actuelle ignore site, SIREN et notes
       d'une fiche créée avec une personne : vu avec la note d'une personne seule, non enregistrée)
+    - `00108` appliquée le 4/12 à 10 h 28 (heure de Paris), feu vert de Vanessa ; tests SQL 1 à 10 repassés sur la
+      base en ligne. Puis P3 (fiche et personne en une écriture : site, SIREN normalisé, ville, activité, source,
+      lien, notes, prochaine action, montant ; même appel → reconnu par l'e-mail ; autre personne avec le même site
+      → même fiche ; note d'une personne seule enregistrée) et P9 (« Nouvelle personne » dans l'app : fiche
+      « manual » sans ces champs, comme avant ; même nom ajouté une seconde fois, la règle restant réservée au MCP)
+      réussis vers 10 h 35 ; fiches d'essai supprimées
 
 | # | Cas (9B) | Attendu | Test |
 |---|---|---|---|
