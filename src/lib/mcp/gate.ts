@@ -6,7 +6,7 @@ import { callGateStateOf, gateDecision, type GateDecision } from './calls'
 // Avant chaque appel d'outil (étape 10) : le compte a-t-il encore accès à Filonea (même règle que l'app,
 // getAccess), et reste-t-il sous les limites de son offre (PLAN_LIMITS, fenêtres fixes d'une minute et d'un jour
 // UTC) ? Un seul aller-retour vers la base (hit_my_mcp_call, 00110) : il compte l'appel et rend l'abonnement avec
-// les compteurs. Lu avec le jeton de l'utilisatrice.
+// les compteurs, et dit si la session du jeton est encore ouverte (00112). Lu avec le jeton de l'utilisatrice.
 
 export async function checkToolCall({ supabase }: ServiceContext): Promise<GateDecision> {
   const { data, error } = await supabase.rpc('hit_my_mcp_call')
@@ -17,6 +17,10 @@ export async function checkToolCall({ supabase }: ServiceContext): Promise<GateD
     console.error('MCP call gate error:', error ?? 'unreadable response')
     return { allowed: true }
   }
+
+  // Session du jeton fermée (assistant déconnecté dans Paramètres, ou déconnexion de l'app) : le jeton est encore
+  // signé et pas expiré, mais il ne doit plus servir (00112). La route répond 401 : l'assistant doit se reconnecter.
+  if (!state.sessionActive) return { allowed: false, code: 'session_closed', message: 'Session fermée' }
 
   const access = getAccess(state.billing)
   const limits = PLAN_LIMITS[access.plan ?? 'pro']

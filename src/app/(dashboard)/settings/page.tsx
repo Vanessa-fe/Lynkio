@@ -3,6 +3,7 @@ import { LogoutButton } from '@/components/layout/logout-button'
 import {
   ArrowRight,
   BellRing,
+  Bot,
   Briefcase,
   Check,
   CreditCard,
@@ -102,6 +103,13 @@ const SECTIONS: { title: string; cards: SettingsCard[] }[] = [
         href: '/settings/keys',
         color: 'text-amber-500',
         bgColor: 'bg-amber-500/10',
+      },
+      {
+        title: 'Assistants connectés',
+        icon: Bot,
+        href: '/settings/assistants',
+        color: 'text-violet-500',
+        bgColor: 'bg-violet-500/10',
       },
       {
         title: 'Abonnement',

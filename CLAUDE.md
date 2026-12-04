@@ -8,7 +8,7 @@ journaux Supabase sont en UTC).
 ## Stack
 
 - Next.js 16 (App Router), React, TypeScript strict, Tailwind CSS 3, composants Radix (style shadcn), Zod
-- Supabase (Postgres, Auth, RLS, pg_cron), migrations numérotées dans `supabase/migrations/` (`00109_…` = dernière)
+- Supabase (Postgres, Auth, RLS, pg_cron), migrations numérotées dans `supabase/migrations/` (`00112_…` = dernière)
 - Fonctions Edge Supabase (Deno) dans `supabase/functions/` (code commun dans `_shared/`)
 - IA : OpenAI (clé Filonea pour Pro/essai, quotas `ai_usage`) ou clé de l'utilisateur (BYOK), SDK Anthropic
 - Stripe (paiements, webhook en fonction Edge), PostHog (analytics, projet UE), Resend et Brevo (e-mails)

@@ -129,15 +129,27 @@ test('journal « au mieux » : une écriture refusée ou en panne ne lève jamai
   }
 })
 
+test('réponse de hit_my_mcp_call : session du jeton ouverte ou fermée (00112)', () => {
+  const counts = { billing: null, minute_hits: 1, day_hits: 1 }
+  assert.equal(callGateStateOf({ ...counts, session_active: true })?.sessionActive, true)
+  assert.equal(callGateStateOf({ ...counts, session_active: false })?.sessionActive, false)
+  // Base pas encore à jour (00110 seule) : champ absent, session considérée ouverte
+  assert.equal(callGateStateOf(counts)?.sessionActive, true)
+  // Valeur inattendue : réponse illisible (l'appelant laisse passer, comme avant)
+  assert.equal(callGateStateOf({ ...counts, session_active: 'false' }), null)
+  assert.equal(callGateStateOf({ ...counts, session_active: null }), null)
+})
+
 test('réponse de hit_my_mcp_call : abonnement et compteurs, ou null si illisible (00110)', () => {
   const billing = { exempt: false, plan: 'essentiel', status: 'active', trial_ends_at: '2026-12-01T00:00:00+00:00' }
-  assert.deepEqual(callGateStateOf({ billing, minute_hits: 3, day_hits: 120 }), { billing, minuteHits: 3, dayHits: 120 })
+  assert.deepEqual(callGateStateOf({ billing, minute_hits: 3, day_hits: 120 }), { billing, minuteHits: 3, dayHits: 120, sessionActive: true })
   // Sans ligne d'abonnement : billing null (getAccess laisse alors entrer)
-  assert.deepEqual(callGateStateOf({ billing: null, minute_hits: 1, day_hits: 1 }), { billing: null, minuteHits: 1, dayHits: 1 })
+  assert.deepEqual(callGateStateOf({ billing: null, minute_hits: 1, day_hits: 1 }), { billing: null, minuteHits: 1, dayHits: 1, sessionActive: true })
   assert.deepEqual(callGateStateOf({ billing: { ...billing, plan: null, status: null }, minute_hits: 61, day_hits: 1001 }), {
     billing: { ...billing, plan: null, status: null },
     minuteHits: 61,
     dayHits: 1001,
+    sessionActive: true,
   })
   // Seuls les champs attendus sont gardés
   assert.deepEqual(callGateStateOf({ billing: { ...billing, stripe_customer_id: 'cus_x' }, minute_hits: 1, day_hits: 1 })?.billing, billing)

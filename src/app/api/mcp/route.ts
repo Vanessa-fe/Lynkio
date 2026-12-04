@@ -69,6 +69,8 @@ async function handle(request: Request): Promise<Response> {
   const gate = await checkToolCall(caller.ctx)
   if (!gate.allowed) {
     logCallAfterResponse(caller, call.tool, { ok: false, errorCode: gate.code }, startedAt)
+    // Session fermée : même réponse qu'un jeton invalide, pour que l'assistant redemande l'accès
+    if (gate.code === 'session_closed') return unauthorized()
     return Response.json(refusedCallResponse(call.id, gate), { headers: { 'Cache-Control': 'no-store' } })
   }
 
