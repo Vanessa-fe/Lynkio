@@ -700,7 +700,7 @@ annulée. Code Next en ligne le 4/12 (PR #236). 12 fonctions Edge redéployées 
 **Ordre de mise en ligne.** Aucun jeton OAuth n'existe tant qu'O4 n'est pas fait, donc pas de risque pendant la
 mise en ligne : 00111 (ton OK), code Next (toi), 12 fonctions Edge (ton OK). O4 seulement quand les trois sont en
 ligne. Une seule PR pour O1.
-- [x] O2 (codé et testé le 4/12, PR #243 ; 00112 appliquée en production le 4/12) Page `/oauth/consent` + « Paramètres > Assistants connectés » (liste et révocation), plan détaillé ci-dessous. À prendre en compte :
+- [x] O2 (en ligne le 4/12, PR #243 ; 00112 appliquée en production le 4/12) Page `/oauth/consent` + « Paramètres > Assistants connectés » (liste et révocation), plan détaillé ci-dessous. À prendre en compte :
       un jeton reste valable jusqu'à son expiration (≈ 1 h), même après déconnexion ou révocation (vérification de
       signature sans appel réseau, étape 7)
 - [ ] O3 Métadonnées RFC 9728 pour `https://filonea.fr/api/mcp`

@@ -1,6 +1,6 @@
 # Avancement : serveur MCP de Filonea
 
-Point au **4 décembre 2026, vers 23 h 15 (heure de Paris)**. Ce document dit où on en est, quelles décisions ont été
+Point au **4 décembre 2026, vers 23 h 30 (heure de Paris)**. Ce document dit où on en est, quelles décisions ont été
 prises et ce qui vient ensuite. Le détail de chaque étape (cas de test, migrations, résultats) est dans
 [mcp-plan.md](mcp-plan.md) ; l'avancement général du produit dans [avancement.md](avancement.md).
 
@@ -13,7 +13,7 @@ Exemple : « ajoute cette mission dans Filonea et programme une relance jeudi »
 
 Le serveur MCP est **en ligne** sur `https://filonea.fr/api/mcp` (version 0.4.0, PR #228, mise en ligne le 4/12 à
 12 h 31). Il ne s'ouvre pas encore aux utilisatrices. La protection des données des prompts (O0) et le durcissement
-des jetons OAuth (O1) sont en ligne ; la page de consentement (O2) est prête (00112 appliquée, code Next à mettre en ligne, PR #243) ; il
+des jetons OAuth (O1) sont en ligne ; la page de consentement et « Assistants connectés » (O2) sont en ligne ; il
 manque les métadonnées (O3), l'activation du
 serveur OAuth de Supabase (O4) et le test dans Claude (O5). Aujourd'hui, on l'appelle avec un jeton de session
 (`scripts/jeton-test.mjs`).
@@ -120,15 +120,13 @@ Chaque étape a été testée en vrai (en local puis en production) ; migrations
 
 ## Prochaine étape
 
-**Mettre O2 en ligne** : 00112 **appliquée en production le 4/12** (feu vert de Vanessa) ; reste le code Next
-(fusion de la PR #243, puis mise en ligne par Vanessa). Rien ne change
-pour les utilisatrices avant O4, sauf « Déconnexion » qui ne ferme plus que l'appareil en cours.
-- Ensuite : O3 (métadonnées RFC 9728 pour `/api/mcp`), O4 (réglages Supabase, par Vanessa), O5 (test dans Claude ;
-  c'est là qu'on vérifiera en production le refus d'un vrai jeton OAuth et le parcours de consentement).
+**O3 : métadonnées RFC 9728 pour `https://filonea.fr/api/mcp`** (plan à écrire et à valider). Ensuite O4 (réglages
+Supabase, par Vanessa : OAuth Server, Authorization Path `/oauth/consent`, DCR), puis O5 (test dans Claude ; c'est là
+qu'on vérifiera en production le parcours de consentement et le refus d'un vrai jeton OAuth).
 
 ## Détail des étapes du 4/12
 
-**O2, consentement et assistants connectés (PR en cours, branche `docs/o2-plan`)**
+**O2, consentement et assistants connectés (PR #243) : en ligne le 4/12**
 - Fait : page `/oauth/consent` (nom de l'assistant, site de retour en gras, compte, ce qu'il pourra / ne pourra
   pas faire ; « Autoriser » et « Refuser » en server actions ; essai terminé : seul « Refuser ») ; phrase « autoriser
   un assistant » sur `/login` ; « Paramètres > Assistants connectés » (liste, « Déconnecter » avec confirmation) ;
@@ -149,8 +147,11 @@ pour les utilisatrices avant O4, sauf « Déconnexion » qui ne ferme plus que l
   était identique à 00110 avant (même empreinte), elle est identique à la base locale testée après ; droits
   inchangés ; test `mcp_session_active.sql` réussi en ligne (transaction annulée, aucune trace) ; le serveur MCP en
   ligne (ancien code) répond toujours (`whoami` 200 avec le Compte Test).
-- Pas testable en production avant O4 (serveur OAuth coupé) : la page dit « Demande plus valable » et la liste est
-  vide (non vérifié en local, le serveur OAuth local est toujours actif).
+- PR #243 fusionnée le 4/12 à 23 h 22 (22 h 22 UTC) ; code mis en ligne par Vanessa. Vérifié en ligne avec le
+  Compte Test : `/oauth/consent` dit « Demande plus valable » (serveur OAuth coupé jusqu'à O4), « Assistants
+  connectés » s'ouvre (carte dans Paramètres, « Aucun assistant connecté », aucune erreur dans la console),
+  `/api/mcp` : `whoami` 200 avec la session (journal `ok`), 401 sans jeton. « Déconnexion » non cliquée en ligne
+  (vérifiée en local) pour garder le Compte Test connecté.
 - Vu en testant (défaut déjà présent, pas corrigé) : le formulaire de connexion, envoyé avant le chargement du
   JavaScript, part en GET avec l'e-mail et le mot de passe dans l'adresse (pas de `method="post"`). Petite PR à part.
 - Pour tester Next sur la base locale dans le navigateur : la clé PostHog vide fait planter l'hydratation en
