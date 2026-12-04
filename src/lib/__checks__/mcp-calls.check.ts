@@ -3,6 +3,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  callGateStateOf,
   ERROR_META_KEY,
   gateDecision,
   outcomeOf,
@@ -125,5 +126,35 @@ test('journal « au mieux » : une écriture refusée ou en panne ne lève jamai
     await assert.doesNotReject(recordToolCall(crashing, row))
   } finally {
     console.error = errors
+  }
+})
+
+test('réponse de hit_my_mcp_call : abonnement et compteurs, ou null si illisible (00110)', () => {
+  const billing = { exempt: false, plan: 'essentiel', status: 'active', trial_ends_at: '2026-12-01T00:00:00+00:00' }
+  assert.deepEqual(callGateStateOf({ billing, minute_hits: 3, day_hits: 120 }), { billing, minuteHits: 3, dayHits: 120 })
+  // Sans ligne d'abonnement : billing null (getAccess laisse alors entrer)
+  assert.deepEqual(callGateStateOf({ billing: null, minute_hits: 1, day_hits: 1 }), { billing: null, minuteHits: 1, dayHits: 1 })
+  assert.deepEqual(callGateStateOf({ billing: { ...billing, plan: null, status: null }, minute_hits: 61, day_hits: 1001 }), {
+    billing: { ...billing, plan: null, status: null },
+    minuteHits: 61,
+    dayHits: 1001,
+  })
+  // Seuls les champs attendus sont gardés
+  assert.deepEqual(callGateStateOf({ billing: { ...billing, stripe_customer_id: 'cus_x' }, minute_hits: 1, day_hits: 1 })?.billing, billing)
+  for (const raw of [
+    null,
+    undefined,
+    'x',
+    [],
+    { billing },
+    { billing, minute_hits: '3', day_hits: 1 },
+    { billing, minute_hits: -1, day_hits: 1 },
+    { billing, minute_hits: 1.5, day_hits: 1 },
+    { billing: 'pro', minute_hits: 1, day_hits: 1 },
+    { billing: { ...billing, exempt: 'false' }, minute_hits: 1, day_hits: 1 },
+    { billing: { ...billing, trial_ends_at: null }, minute_hits: 1, day_hits: 1 },
+    { billing: { ...billing, plan: 3 }, minute_hits: 1, day_hits: 1 },
+  ]) {
+    assert.equal(callGateStateOf(raw), null, JSON.stringify(raw))
   }
 })

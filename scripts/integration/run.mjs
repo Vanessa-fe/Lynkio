@@ -89,6 +89,20 @@ async function waitForServer(next, timeoutMs = 180_000) {
   throw new Error(`next dev ne répond pas après ${timeoutMs / 1000} s :\n${next.output().slice(-2000)}`)
 }
 
+/**
+ * Le journal est écrit APRÈS la réponse (after de Next, 00110) : on relit jusqu'à ce que la condition soit remplie,
+ * 5 s au plus, puis on rend la dernière lecture (l'échec est alors signalé par l'appelant).
+ */
+async function settledLog(read, done, timeoutMs = 5_000) {
+  const started = Date.now()
+  let value = await read()
+  while (!done(value) && Date.now() - started < timeoutMs) {
+    await new Promise((resolve) => setTimeout(resolve, 200))
+    value = await read()
+  }
+  return value
+}
+
 async function main() {
   if (!dockerIsRunning()) throw new Error('Docker ne répond pas : démarre Docker Desktop, puis relance npm run test:integration')
   ensureStarted()
@@ -118,7 +132,7 @@ async function main() {
     const expected = 2 + isolation.total / accounts.length
     const logProblems = []
     for (const account of accounts) {
-      const seen = await countOwnCallLog(local, account.token)
+      const seen = await settledLog(() => countOwnCallLog(local, account.token), (count) => count >= expected)
       console.log(`Journal vu par ${account.label} : ${seen} ligne(s) (attendu : ${expected})`)
       if (seen !== expected) logProblems.push(account.label)
     }
@@ -171,7 +185,7 @@ async function checkInactiveAccount(local) {
   })
   const list = await rawMcp(account.token, 'tools/list', {})
   const calls = await Promise.all(['whoami', 'search_prospects'].map((name) => rawMcp(account.token, 'tools/call', { name, arguments: {} })))
-  const log = await ownCallLog(local, account.token)
+  const log = await settledLog(() => ownCallLog(local, account.token), (rows) => rows.length >= 2)
 
   const problems = []
   if (initialize.status !== 200 || !initialize.body?.result) problems.push(`connexion : ${initialize.status}`)

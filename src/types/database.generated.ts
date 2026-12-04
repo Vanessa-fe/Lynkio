@@ -2421,6 +2421,7 @@ export type Database = {
         Returns: undefined
       }
       department_region: { Args: { p_code: string }; Returns: string }
+      hit_my_mcp_call: { Args: Record<PropertyKey, never>; Returns: Json }
       hit_my_rate_limit: {
         Args: { p_action: string; p_max: number; p_window_seconds: number }
         Returns: boolean

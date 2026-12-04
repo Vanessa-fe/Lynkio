@@ -1,3 +1,4 @@
+import { after } from 'next/server'
 import { createMcpHandler, originValidationResponse } from '@modelcontextprotocol/server'
 import { buildFiloneaServer } from '@/lib/mcp/server'
 import { INVALID_TOKEN, WWW_AUTHENTICATE } from '@/lib/mcp/bearer'
@@ -9,8 +10,9 @@ import { serviceContextOf, verifyBearer, type VerifiedCaller } from '@/lib/supab
 // s'authentifie par le jeton de l'utilisatrice (en-tête Authorization), vérifié ici avant tout. Sans état,
 // réponses JSON (pas de flux). Jamais de clé service_role : le client vient du jeton (lib/supabase/token.ts).
 //
-// Chaque appel d'outil passe ici : compte actif et limites de l'offre (lib/mcp/gate.ts), puis le journal
-// mcp_tool_calls (outil, réussite, code d'erreur, durée ; jamais les arguments), écrit « au mieux ».
+// Chaque appel d'outil passe ici : compte actif et limites de l'offre (lib/mcp/gate.ts, un aller-retour), puis le
+// journal mcp_tool_calls (outil, réussite, code d'erreur, durée ; jamais les arguments), écrit « au mieux » APRÈS
+// l'envoi de la réponse (after de Next) : l'assistant n'attend plus cette écriture.
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -42,12 +44,13 @@ async function jsonBody(request: Request): Promise<unknown> {
   return request.clone().json().catch(() => undefined)
 }
 
-/** Ligne du journal pour cet appel (au mieux : ne lève jamais d'erreur) */
-function logCall(caller: VerifiedCaller, tool: string, outcome: CallOutcome, startedAt: number) {
-  return recordToolCall(
-    caller.ctx.supabase,
-    toolCallRow({ tool, outcome, durationMs: performance.now() - startedAt, clientId: caller.authInfo.clientId })
-  )
+/**
+ * Ligne du journal pour cet appel, écrite après la réponse (au mieux : ne lève jamais d'erreur). La durée est
+ * mesurée maintenant : elle reste celle de l'appel, sans l'écriture du journal.
+ */
+function logCallAfterResponse(caller: VerifiedCaller, tool: string, outcome: CallOutcome, startedAt: number) {
+  const row = toolCallRow({ tool, outcome, durationMs: performance.now() - startedAt, clientId: caller.authInfo.clientId })
+  after(() => recordToolCall(caller.ctx.supabase, row))
 }
 
 async function handle(request: Request): Promise<Response> {
@@ -65,7 +68,7 @@ async function handle(request: Request): Promise<Response> {
   const startedAt = performance.now()
   const gate = await checkToolCall(caller.ctx)
   if (!gate.allowed) {
-    await logCall(caller, call.tool, { ok: false, errorCode: gate.code }, startedAt)
+    logCallAfterResponse(caller, call.tool, { ok: false, errorCode: gate.code }, startedAt)
     return Response.json(refusedCallResponse(call.id, gate), { headers: { 'Cache-Control': 'no-store' } })
   }
 
@@ -73,7 +76,7 @@ async function handle(request: Request): Promise<Response> {
   // copie du flux (response.clone) : sous 40 appels simultanés, 4 réponses étaient arrivées vides (test E18 du 4/12)
   const response = await handler.fetch(request, { authInfo: caller.authInfo, parsedBody: body })
   const text = await response.text()
-  await logCall(caller, call.tool, outcomeOf(rpcMessageOf(text, response.headers.get('content-type'))), startedAt)
+  logCallAfterResponse(caller, call.tool, outcomeOf(rpcMessageOf(text, response.headers.get('content-type'))), startedAt)
   return new Response(text, { status: response.status, statusText: response.statusText, headers: response.headers })
 }
 
