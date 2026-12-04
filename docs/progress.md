@@ -136,8 +136,9 @@ appliquées avec feu vert.
   `signal-advisor` démarrent et répondent (demande vide refusée normalement).
 - Reste : le refus d'un vrai jeton OAuth en production (base, fonctions Edge, cookie, API Auth) ne pourra être
   vérifié qu'en O5, une fois le serveur OAuth activé (O4).
-- Idée (non faite, à proposer) : ajouter à `npm run check` une vérification de syntaxe de `supabase/functions`
-  (analyseur TypeScript, déjà installé), pour attraper ce genre d'erreur avant un déploiement.
+- Ajouté le 4/12 (demandé par Vanessa) : `src/lib/__checks__/edge-syntax.check.ts` vérifie dans `npm run check` la
+  syntaxe de tous les fichiers de `supabase/functions` (analyseur TypeScript, sans les types). Il échoue bien sur la
+  version cassée de `signal-advisor` (ligne 19). À lancer avant tout redéploiement de fonction.
   Aucun jeton OAuth n'existe avant O4, donc l'ordre est sans risque.
 - Ensuite : O2 (page `/oauth/consent` et « Assistants connectés »).
 
