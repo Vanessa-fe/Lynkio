@@ -16,6 +16,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import { accountPlan, planDenial } from '../_shared/plan.ts'
 import { generateJson, loadAiAccess, normalizeUrl, recordAiUsage, type AiAccess } from '../_shared/ai.ts'
+import { promptData, promptLine } from '../_shared/prompt-data.ts'
 import { UserFacingError } from '../_shared/errors.ts'
 import { publicPage } from '../_shared/public-page.ts'
 import {
@@ -204,14 +205,14 @@ async function runAnalysis(admin: SupabaseClient, access: AiAccess, analysisId: 
     const prompt = [
       `## Période\nSeulement les événements annoncés depuis le ${period.since} (${period.days} derniers jours).`,
       `## Événements à chercher (clé : sens)\n${eventLines(events, reasons)}`,
-      `## Entreprise\n<entreprise>\nNom : ${company.name}\n${company.registration_id ? `SIREN : ${company.registration_id}\n` : ''}${
-        company.city || company.postal_code ? `Siège : ${[company.postal_code, company.city].filter(Boolean).join(' ')}\n` : ''
-      }${company.founded_on ? `Créée le : ${company.founded_on}\n` : ''}${company.website ? `Site connu : ${company.website}\n` : ''}${company.sector ? `Activité : ${company.sector}\n` : ''}</entreprise>`,
-      `## Personne indépendante\n<profil>\nMétier : ${profession ?? 'non précisé'}\n${
+      `## Entreprise\n<entreprise>\nNom : ${promptLine(company.name)}\n${company.registration_id ? `SIREN : ${promptLine(company.registration_id)}\n` : ''}${
+        company.city || company.postal_code ? `Siège : ${promptLine([company.postal_code, company.city].filter(Boolean).join(' '))}\n` : ''
+      }${company.founded_on ? `Créée le : ${company.founded_on}\n` : ''}${company.website ? `Site connu : ${promptLine(company.website)}\n` : ''}${company.sector ? `Activité : ${promptLine(company.sector)}\n` : ''}</entreprise>`,
+      `## Personne indépendante\n<profil>\nMétier : ${promptLine(profession) || 'non précisé'}\n${
         services.length > 0
-          ? `Prestations :\n${services.map((service) => `- ${service.name}${service.description ? ` : ${service.description}` : ''}`).join('\n')}`
+          ? `Prestations :\n${services.map((service) => `- ${promptLine(service.name)}${service.description ? ` : ${promptLine(service.description)}` : ''}`).join('\n')}`
           : 'Prestations : non renseignées'
-      }\n${recommendation?.pitch ? `Ce qu'elle vend : ${recommendation.pitch}\n` : ''}</profil>`,
+      }\n${recommendation?.pitch ? `Ce qu'elle vend : ${promptData(recommendation.pitch)}\n` : ''}</profil>`,
     ].join('\n\n')
 
     const { text: raw, consultedUrls } = await generateJson({

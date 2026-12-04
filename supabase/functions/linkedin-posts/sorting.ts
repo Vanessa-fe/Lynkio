@@ -8,6 +8,7 @@
 // La clé et le modèle viennent de Paramètres > Clés (voir _shared/ai.ts).
 
 import { generateJson, type AiAccess } from '../_shared/ai.ts'
+import { promptData, promptLine } from '../_shared/prompt-data.ts'
 
 // La passerelle Supabase coupe une requête au bout de 150 secondes
 const REQUEST_TIMEOUT_MS = 90_000
@@ -85,15 +86,16 @@ type SortedFromAi = {
 
 function inputPrompt(posts: PostToSort[], freelancer: Freelancer): string {
   const about = [
-    `Métier : ${freelancer.profession ?? 'inconnu'}`,
-    freelancer.technologies.length > 0 && `Technologies : ${freelancer.technologies.join(', ')}`,
+    `Métier : ${promptLine(freelancer.profession) || 'inconnu'}`,
+    freelancer.technologies.length > 0 && `Technologies : ${promptLine(freelancer.technologies.join(', '))}`,
   ].filter(Boolean)
   const list = posts.map((post, index) =>
     [
       `### Post ${index}`,
-      post.authorCompany && `Publié par la page entreprise : ${post.authorCompany}`,
-      post.authorHeadline && `Poste de l'auteur : ${post.authorHeadline}`,
-      post.text.slice(0, MAX_TEXT_FOR_AI),
+      post.authorCompany && `Publié par la page entreprise : ${promptLine(post.authorCompany)}`,
+      post.authorHeadline && `Poste de l'auteur : ${promptLine(post.authorHeadline)}`,
+      // Texte venu du web : un « ### Post 3 » écrit dans le post ne doit pas ouvrir un faux post
+      promptData(post.text.slice(0, MAX_TEXT_FOR_AI)),
     ]
       .filter(Boolean)
       .join('\n')
