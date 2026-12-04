@@ -32,8 +32,8 @@ export function registerAccountTools(server: McpServer, ctx: ReadContext): void 
     async () =>
       guarded('whoami', async () => {
         const [account, clock] = await Promise.all([readAccount(ctx), readAccountClock(ctx)])
-        if (!account.ok) return toolError(account.error.message)
-        if (!clock.ok) return toolError(clock.error.message)
+        if (!account.ok) return toolError(account.error.message, account.error.code)
+        if (!clock.ok) return toolError(clock.error.message, clock.error.code)
         const { timezone, today, todayLabel } = clock.data
         return toolResult({ ...account.data, timezone, today, todayLabel } satisfies z.infer<typeof output>)
       })

@@ -91,9 +91,9 @@ export function registerInteractionTools(server: McpServer, ctx: ServiceContext)
             content: args.content ?? null,
             day: args.date ?? null,
           })
-          if (!logged.ok) return toolError(logged.error.message)
+          if (!logged.ok) return toolError(logged.error.message, logged.error.code)
           const prospect = await readProspectSummary(ctx, args.prospect_id)
-          if (!prospect.ok) return toolError('Échange enregistré, mais impossible de relire la fiche : vérifie avec get_prospect')
+          if (!prospect.ok) return toolError('Échange enregistré, mais impossible de relire la fiche : vérifie avec get_prospect', 'reread_failed')
           return toolResult({
             alreadyExisted: logged.data.alreadyExisted,
             exchange: {

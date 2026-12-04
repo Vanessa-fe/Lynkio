@@ -20,10 +20,32 @@ export const PLAN_LIMITS: Record<
     strategies: number
     // Lancements à la main par jour (heure de Paris), décision du 12/11/2026 ; même plafond en base (00057)
     manualRunsPerDay: number
+    // Appels d'outils d'un assistant (serveur MCP seulement), par minute et par jour (fenêtres fixes de la base,
+    // hit_my_rate_limit), décision du 4/12/2026 : un réglage par offre, valeurs identiques pour l'instant
+    mcpCallsPerMinute: number
+    mcpCallsPerDay: number
   }
 > = {
-  essentiel: { searchKeywords: 6, companiesPerRun: 20, daysPerWeek: 2, runsPerWeek: 2, strategies: 5, manualRunsPerDay: 5 },
-  pro: { searchKeywords: 10, companiesPerRun: 50, daysPerWeek: 7, runsPerWeek: null, strategies: 20, manualRunsPerDay: 5 },
+  essentiel: {
+    searchKeywords: 6,
+    companiesPerRun: 20,
+    daysPerWeek: 2,
+    runsPerWeek: 2,
+    strategies: 5,
+    manualRunsPerDay: 5,
+    mcpCallsPerMinute: 60,
+    mcpCallsPerDay: 1000,
+  },
+  pro: {
+    searchKeywords: 10,
+    companiesPerRun: 50,
+    daysPerWeek: 7,
+    runsPerWeek: null,
+    strategies: 20,
+    manualRunsPerDay: 5,
+    mcpCallsPerMinute: 60,
+    mcpCallsPerDay: 1000,
+  },
 }
 
 const PARIS = 'Europe/Paris'

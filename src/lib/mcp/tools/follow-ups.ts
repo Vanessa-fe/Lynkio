@@ -88,7 +88,7 @@ export function registerFollowUpTools(server: McpServer, ctx: ServiceContext): v
     async ({ within_days }) =>
       guarded('list_follow_ups_due', async () => {
         const reminders = await readOpenReminders(ctx, { withinDays: within_days, limit: MAX_FOLLOW_UPS + 1 })
-        if (!reminders.ok) return toolError(reminders.error.message)
+        if (!reminders.ok) return toolError(reminders.error.message, reminders.error.code)
         const kept = reminders.data.slice(0, MAX_FOLLOW_UPS)
         return toolResult({
           withinDays: within_days,
@@ -116,11 +116,11 @@ export function registerFollowUpTools(server: McpServer, ctx: ServiceContext): v
         'schedule_follow_up',
         async () => {
           const scheduled = await scheduleFollowUp(ctx, { companyId: prospect_id ?? null, title, day: due_date, priority })
-          if (!scheduled.ok) return toolError(scheduled.error.message)
+          if (!scheduled.ok) return toolError(scheduled.error.message, scheduled.error.code)
           // Relue dans la vue : jour en mots et jours restants comptés par la base
           const reread = await readOpenReminders(ctx, { reminderId: scheduled.data.reminderId })
           const followUp = reread.ok ? reread.data[0] : undefined
-          if (!followUp) return toolError('Relance enregistrée, mais impossible de la relire : vérifie avec list_follow_ups_due')
+          if (!followUp) return toolError('Relance enregistrée, mais impossible de la relire : vérifie avec list_follow_ups_due', 'reread_failed')
           return toolResult({ alreadyExisted: scheduled.data.alreadyExisted, followUp: toFollowUp(followUp) } satisfies z.infer<
             typeof scheduleOutput
           >)

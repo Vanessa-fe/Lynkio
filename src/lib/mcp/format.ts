@@ -5,6 +5,7 @@ import { reminderPriorities } from '@/lib/validations/reminder'
 import { STAGE_KINDS } from '@/lib/services/prospect-read-rows'
 import type { ProspectSummary } from '@/lib/services/prospect-reads'
 import { dueDayPhrase, type OpenReminder } from '../../../supabase/functions/_shared/open-reminders'
+import { ERROR_META_KEY } from './calls'
 
 // Mise en forme des réponses des outils MCP : la même pour tous les outils.
 // - Les données typées (structuredContent, vérifiées par le SDK avec le schéma de sortie de l'outil) et leur copie
@@ -39,8 +40,13 @@ export function toolResult<T extends Record<string, unknown>>(data: T): CallTool
   return { content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data }
 }
 
-export function toolError(message: string): CallToolResult {
-  return { content: [{ type: 'text', text: message }], isError: true }
+/**
+ * Erreur d'un outil : le message pour l'assistant, et le code pour le journal des appels (champ technique _meta,
+ * lu par la route /api/mcp) : celui du service (invalid, not_found, duplicate, opted_out, failed) ou un code propre
+ * au serveur MCP (unexpected, reread_failed)
+ */
+export function toolError(message: string, code: string = 'failed'): CallToolResult {
+  return { content: [{ type: 'text', text: message }], isError: true, _meta: { [ERROR_META_KEY]: code } }
 }
 
 /**
@@ -56,7 +62,7 @@ export async function guarded(
     return await run()
   } catch (error) {
     console.error(`MCP tool ${tool} failed:`, error instanceof Error ? error.message : 'unknown error')
-    return toolError(message)
+    return toolError(message, 'unexpected')
   }
 }
 

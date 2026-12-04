@@ -10,6 +10,8 @@
 //   … --appel <adresse MCP> --lectures                 → les lectures (étape 8) : 3 fiches cherchées, la première
 //                                                        lue en entier, les relances des 7 prochains jours
 //   … --appel <adresse MCP> --outil <nom> ['<json>']   → appelle cet outil avec ces arguments (répétable)
+//   … --appel <adresse MCP> --isolation                → deux comptes (A puis B), appels entrelacés et simultanés :
+//                                                        chacun ne doit voir que ses fiches (étape 10)
 //   option --email <adresse>                           → évite la question de l'e-mail
 //
 // Lit NEXT_PUBLIC_SUPABASE_URL et NEXT_PUBLIC_SUPABASE_ANON_KEY (variables d'environnement, sinon .env.local du
@@ -139,7 +141,60 @@ function mcpClient(endpoint, token) {
       console.log(typeof shown === 'string' ? shown : JSON.stringify(shown, null, 2))
       return result?.isError ? null : result?.structuredContent
     },
+    /** Même appel, sans rien afficher : { data } ou { error } */
+    async callQuietly(name, args = {}) {
+      const { body } = await request('tools/call', { name, arguments: args })
+      const result = body?.result
+      return result?.isError || !result ? { error: result?.content?.[0]?.text ?? JSON.stringify(body) } : { data: result.structuredContent }
+    },
   }
+}
+
+/**
+ * Isolation des comptes (étape 10, gestionnaire MCP partagé) : deux comptes, chacun avec sa fiche d'essai, puis
+ * des appels entrelacés et lancés en même temps. Chaque réponse ne doit montrer que le compte et les fiches de
+ * celui qui appelle.
+ */
+async function checkIsolation(endpoint, accounts) {
+  const sides = accounts.map(({ label, token }) => ({ label, client: mcpClient(endpoint, token) }))
+  for (const side of sides) {
+    await side.client.initialize()
+    const me = await side.client.callQuietly('whoami')
+    side.userId = me.data?.userId
+    const added = await side.client.callQuietly('create_prospect', { company_name: `Essai isolation ${side.label}` })
+    if (added.error) throw new Error(`Compte ${side.label} : fiche d’essai impossible (${added.error})`)
+    console.log(`\nCompte ${side.label} : ${side.userId} ; fiche « Essai isolation ${side.label} » ${added.data.alreadyExisted ? 'déjà là' : 'créée'}`)
+  }
+  if (!sides[0].userId || sides[0].userId === sides[1].userId) throw new Error('Il faut deux comptes différents')
+
+  const ROUNDS = 10
+  const calls = []
+  for (let round = 0; round < ROUNDS; round++) {
+    for (const side of sides) {
+      calls.push(side.client.callQuietly('search_prospects', { query: 'essai isolation' }).then((reply) => ({ side, kind: 'search', reply })))
+      calls.push(side.client.callQuietly('whoami').then((reply) => ({ side, kind: 'whoami', reply })))
+    }
+  }
+  const replies = await Promise.all(calls)
+  const problems = []
+  for (const { side, kind, reply } of replies) {
+    if (reply.error) {
+      problems.push(`${side.label} ${kind} : ${reply.error}`)
+    } else if (kind === 'whoami' && reply.data.userId !== side.userId) {
+      problems.push(`${side.label} whoami : compte ${reply.data.userId} au lieu de ${side.userId}`)
+    } else if (kind === 'search') {
+      const names = reply.data.prospects.map((prospect) => prospect.name)
+      if (!names.includes(`Essai isolation ${side.label}`) || names.some((name) => name !== `Essai isolation ${side.label}`)) {
+        problems.push(`${side.label} search_prospects : ${JSON.stringify(names)}`)
+      }
+    }
+  }
+  console.log(
+    problems.length === 0
+      ? `\nIsolation : OK. ${replies.length} appels entrelacés et simultanés ; chaque compte n’a vu que lui-même et sa fiche.`
+      : `\nIsolation : ÉCHEC (${problems.length} réponse(s) anormale(s)) :\n- ${problems.join('\n- ')}`
+  )
+  console.log('Fiches « Essai isolation A » et « Essai isolation B » à supprimer après le test.')
 }
 
 async function callMcp(endpoint, token, tools) {
@@ -169,6 +224,19 @@ async function main() {
   // Options lues avant le mot de passe : une erreur de saisie ne le fait pas taper pour rien
   const endpoint = option('--appel')
   const tools = requestedTools()
+
+  if (process.argv.includes('--isolation')) {
+    if (!endpoint) throw new Error('--isolation demande --appel <adresse MCP>')
+    const accounts = []
+    for (const label of ['A', 'B']) {
+      const accountEmail = await ask(`E-mail du compte ${label} : `)
+      const accountPassword = await ask(`Mot de passe du compte ${label} (ne s’affiche pas) : `, { hidden: true })
+      accounts.push({ label, token: (await signIn(config, accountEmail, accountPassword)).token })
+    }
+    await checkIsolation(endpoint, accounts)
+    return
+  }
+
   const email = option('--email') || (await ask('E-mail du compte : '))
   const password = await ask('Mot de passe (ne s’affiche pas) : ', { hidden: true })
   const { token, expiresIn } = await signIn(config, email, password)
