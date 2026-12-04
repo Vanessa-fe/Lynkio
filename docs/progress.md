@@ -102,9 +102,12 @@ appliquées avec feu vert.
   accès fait aussi monter ses compteurs (sans effet). Base injoignable : on laisse passer, comme avant.
 - Tests : `npm run check`, `npm run test:integration` (journal relu jusqu'à 5 s, puisqu'il arrive après la réponse),
   `supabase/tests/mcp_call_gate.sql` sur la base locale : OK.
-- 00110 appliquée en production le 4/12 (test SQL en ligne réussi, transaction annulée) : le code peut être
-  publié. Après la mise en ligne, vérifier en production : temps d'un appel, et que les lignes du journal arrivent bien (after
-  sous Netlify).
+- 00110 appliquée en production le 4/12 (test SQL en ligne réussi, transaction annulée), code en ligne le 4/12.
+- Mesure en production le 4/12 à 15 h 55 (14 h 55 UTC), Compte Test, 10 appels `whoami` à la suite depuis le
+  navigateur : les 10 lignes du journal sont arrivées (`after` marche sous Netlify). Durée notée (contrôle + outil) :
+  médiane 599 ms (285 à 1 023). Vu du navigateur : 774 ms pour un appel, 215 ms pour la liste des outils (sans
+  contrôle ni base). Pas de série « avant » comparable en production (deux appels isolés : 816 et 1 476 ms) : le gain
+  exact n'est pas chiffré. Prochain levier : les régions de Netlify et de Supabase (Londres).
 
 **Ensuite, au choix de Vanessa :** O0, les données des prompts (neutraliser les délimiteurs dans tout texte placé
 dans un prompt de Sophie : `sophie-chat`, `draft-message`, `company-deep-dive`), obligatoire avant l'ouverture.
