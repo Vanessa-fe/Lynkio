@@ -25,6 +25,7 @@ import {
   type OpportunityEvent,
 } from '../_shared/signal-capabilities.ts'
 import {
+import { isOAuthToken, OAUTH_NOT_ALLOWED } from '../_shared/oauth-guard.ts'
   DEFAULT_EVENT_VALIDITY_DAYS,
   checkIdentity,
   displayedSummary,
@@ -338,6 +339,7 @@ Deno.serve(async (request) => {
   const { data: auth } = await supabase.auth.getUser(authorization.replace(/^Bearer\s+/i, ''))
   const user = auth?.user
   if (!user) return json({ error: 'Vous devez être connecté' }, 401)
+  if (isOAuthToken(authorization)) return json(OAUTH_NOT_ALLOWED, 403)
 
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
     auth: { persistSession: false, autoRefreshToken: false },

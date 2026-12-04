@@ -21,6 +21,7 @@ import { checkDraft } from './checks.ts'
 import { fetchSiteText } from './site-text.ts'
 import { opportunityEvent, readSignalRecommendation } from '../_shared/signal-capabilities.ts'
 import { UserFacingError, writeDraft, type Channel, type SignalForMessage, type Tone } from './writer.ts'
+import { isOAuthToken, OAUTH_NOT_ALLOWED } from '../_shared/oauth-guard.ts'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX_INSTRUCTIONS_LENGTH = 500
@@ -201,6 +202,7 @@ Deno.serve(async (request) => {
   const { data: auth } = await supabase.auth.getUser(authorization.replace(/^Bearer\s+/i, ''))
   const user = auth?.user
   if (!user) return json({ error: 'Vous devez être connecté' }, 401)
+  if (isOAuthToken(authorization)) return json(OAUTH_NOT_ALLOWED, 403)
 
   // Seul le rôle service_role peut déchiffrer la clé d'IA de l'utilisateur
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {

@@ -17,6 +17,7 @@ import { matchesExcludedKeyword, truncate } from '../prospection-run/rules.ts'
 import { sortPosts, type SortedPost } from './sorting.ts'
 import { loadAiAccess, recordAiUsage } from '../_shared/ai.ts'
 import { clearlyEnglish, notFrenchReason } from './language.ts'
+import { isOAuthToken, OAUTH_NOT_ALLOWED } from '../_shared/oauth-guard.ts'
 
 const MAX_POSTS = 50
 const MAX_TEXT_LENGTH = 5000
@@ -125,6 +126,7 @@ Deno.serve(async (request) => {
   const { data: auth } = await admin.auth.getUser(token)
   const userId = auth?.user?.id
   if (!userId) return json({ error: 'Vous devez être connecté' }, 401)
+  if (isOAuthToken(token)) return json(OAUTH_NOT_ALLOWED, 403)
 
   // Recherche de posts par l'extension : offre Pro
   const denial = planDenial(await accountPlan(admin, userId), true)

@@ -2444,6 +2444,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: undefined
       }
+      is_oauth_client: { Args: Record<PropertyKey, never>; Returns: boolean }
       is_valid_cron_secret: { Args: { p_secret: string }; Returns: boolean }
       is_valid_timezone: { Args: { p_timezone: string }; Returns: boolean }
       linkedin_send_caps: { Args: Record<PropertyKey, never>; Returns: Json }

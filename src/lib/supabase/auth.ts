@@ -1,6 +1,7 @@
 import 'server-only'
 import { cache } from 'react'
 import { createClient } from './server'
+import { isOAuthClaims } from './oauth-claims'
 
 export type AuthUser = { id: string; email: string | null }
 
@@ -17,6 +18,8 @@ export const getAuthUser = cache(async (): Promise<AuthUser | null> => {
   const { data, error } = await supabase.auth.getClaims()
   const id = data?.claims?.sub
   if (error || typeof id !== 'string') return null
+  // Jeton OAuth d'un assistant placé dans un cookie : il ne sert qu'au serveur MCP (étape O1)
+  if (isOAuthClaims(data?.claims)) return null
   const email = data?.claims?.email
   return { id, email: typeof email === 'string' && email ? email : null }
 })

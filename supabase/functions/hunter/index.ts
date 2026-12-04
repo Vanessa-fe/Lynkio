@@ -10,6 +10,7 @@
 
 import { createClient } from '@supabase/supabase-js'
 import { accountPlan, planDenial } from '../_shared/plan.ts'
+import { isOAuthToken, OAUTH_NOT_ALLOWED } from '../_shared/oauth-guard.ts'
 
 const HUNTER_URL = 'https://api.hunter.io/v2'
 const TIMEOUT_MS = 15_000
@@ -50,6 +51,7 @@ Deno.serve(async (request) => {
   const { data: auth } = await admin.auth.getUser(authorization.replace(/^Bearer\s+/i, ''))
   const userId = auth?.user?.id
   if (!userId) return json({ error: 'Vous devez être connecté' }, 401)
+  if (isOAuthToken(authorization)) return json(OAUTH_NOT_ALLOWED, 403)
 
   // Recherche d'e-mails : offre Pro
   const denial = planDenial(await accountPlan(admin, userId), true)

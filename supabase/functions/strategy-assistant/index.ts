@@ -14,6 +14,7 @@ import { createClient } from '@supabase/supabase-js'
 import { accountPlan, planDenial } from '../_shared/plan.ts'
 import { generateJson, loadAiAccess, recordAiUsage } from '../_shared/ai.ts'
 import { UserFacingError } from '../_shared/errors.ts'
+import { isOAuthToken, OAUTH_NOT_ALLOWED } from '../_shared/oauth-guard.ts'
 
 const MAX_ANSWER_LENGTH = 800
 const MAX_SECTORS = 60
@@ -113,6 +114,7 @@ Deno.serve(async (request) => {
   const { data: auth } = await supabase.auth.getUser(authorization.replace(/^Bearer\s+/i, ''))
   const user = auth?.user
   if (!user) return json({ error: 'Vous devez être connecté' }, 401)
+  if (isOAuthToken(authorization)) return json(OAUTH_NOT_ALLOWED, 403)
 
   // Seul le rôle service_role peut déchiffrer la clé d'IA de l'utilisatrice
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {

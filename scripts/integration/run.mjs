@@ -13,6 +13,8 @@
 //      fiche ; puis chaque compte ne voit que ses propres lignes du journal des appels ;
 //   5 bis. compte C en essai expiré (expiré par une requête sur la base LOCALE) : connexion et liste des outils
 //      permises, outils refusés avec le message de l'app, journal « account_inactive » (E8) ;
+//   5 ter. compte D et un VRAI jeton OAuth du serveur OAuth local (étape O1) : outils MCP permis, tout le reste
+//      refusé (base, fonctions Edge locales, cookie de l'app, API Auth) ; puis supabase/tests/oauth_hardening.sql ;
 //   6. arrêt de Next. Code de sortie 0 si tout passe. La base locale reste démarrée (npx supabase stop pour l'arrêter).
 //
 // Prérequis : Docker Desktop démarré ; aucun autre « next dev » dans ce dossier ; ports 3100 et 54321-54324 libres.
@@ -21,9 +23,19 @@ import { spawn } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { checkIsolation, rpcBody } from '../mcp-client.mjs'
-import { dockerIsRunning, ensureStarted, localQuery, localSupabase, resetLocalDatabase, waitForApi } from './local-supabase.mjs'
+import {
+  dockerIsRunning,
+  ensureStarted,
+  localQuery,
+  localQueryFile,
+  localSupabase,
+  resetLocalDatabase,
+  restartEdgeRuntime,
+  waitForApi,
+} from './local-supabase.mjs'
 import { startLatencyProxy } from './latency-proxy.mjs'
 import { countOwnCallLog, ownCallLog, prepareAccount, prepareAccounts } from './prepare.mjs'
+import { checkOAuth } from './oauth-checks.mjs'
 
 const ROOT = new URL('../../', import.meta.url).pathname
 const PORT = 3100
@@ -107,6 +119,7 @@ async function main() {
   if (!dockerIsRunning()) throw new Error('Docker ne répond pas : démarre Docker Desktop, puis relance npm run test:integration')
   ensureStarted()
   resetLocalDatabase()
+  restartEdgeRuntime()
   const local = localSupabase()
   if (!local) throw new Error('Base locale introuvable après le démarrage (supabase status)')
   console.log(`\nBase locale : ${local.url}`)
@@ -138,8 +151,10 @@ async function main() {
     }
 
     const inactive = await checkInactiveAccount(local)
+    const oauth = await checkOAuth(local, { mcpUrl: MCP_URL, appUrl: `http://localhost:${PORT}`, appApiUrl: apiUrl })
+    const oauthSql = runSqlTest('supabase/tests/oauth_hardening.sql', 'Jetons OAuth : tous les tests passent')
 
-    const ok = isolation.ok && logProblems.length === 0 && inactive
+    const ok = isolation.ok && logProblems.length === 0 && inactive && oauth && oauthSql
     console.log(ok ? '\nTests d’intégration : OK' : '\nTests d’intégration : ÉCHEC')
     process.exitCode = ok ? 0 : 1
   } catch (error) {
@@ -203,6 +218,19 @@ async function checkInactiveAccount(local) {
       : `\nCompte en essai expiré : ÉCHEC\n- ${problems.join('\n- ')}`
   )
   return problems.length === 0
+}
+
+/** Test SQL lancé sur la base LOCALE (transaction annulée) : réussi si sa dernière ligne attendue apparaît */
+function runSqlTest(file, success) {
+  let output = ''
+  try {
+    output = localQueryFile(join(ROOT, file))
+  } catch (error) {
+    output = error instanceof Error ? error.message : String(error)
+  }
+  const ok = output.includes(success)
+  console.log(ok ? `\nTest SQL ${file} : OK` : `\nTest SQL ${file} : ÉCHEC\n${output.slice(-1500)}`)
+  return ok
 }
 
 /** Erreurs écrites par le serveur Next pendant le test (pour comprendre un échec) */

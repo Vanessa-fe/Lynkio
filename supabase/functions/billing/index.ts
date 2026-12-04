@@ -9,6 +9,7 @@
 
 import { createClient } from '@supabase/supabase-js'
 import { stripeRequest, syncSubscription } from '../_shared/stripe.ts'
+import { isOAuthToken, OAUTH_NOT_ALLOWED } from '../_shared/oauth-guard.ts'
 
 // Adresses de retour acceptées après le paiement : le site, ses aperçus Netlify et le développement local
 const ALLOWED_ORIGINS = [
@@ -39,6 +40,7 @@ Deno.serve(async (request) => {
   const { data: auth } = await admin.auth.getUser(token)
   const user = auth?.user
   if (!user) return json({ error: 'Vous devez être connecté' }, 401)
+  if (isOAuthToken(token)) return json(OAUTH_NOT_ALLOWED, 403)
 
   const { data: billing, error: billingError } = await admin
     .from('billing')

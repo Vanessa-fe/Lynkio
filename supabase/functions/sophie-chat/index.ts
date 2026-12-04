@@ -23,6 +23,7 @@ import { loadPageFacts, readPageContext } from './context.ts'
 import { sophieInstructions } from './prompt.ts'
 import { planTools, runTool, TOOL_STATUS, type ToolResult } from './tools.ts'
 import { MAX_RECENT, rowsToSummarize, updateSummary, type HistoryRow } from './summary.ts'
+import { isOAuthToken, OAUTH_NOT_ALLOWED } from '../_shared/oauth-guard.ts'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const MAX_MESSAGE_LENGTH = 4000
@@ -88,6 +89,7 @@ Deno.serve(async (request) => {
   const { data: auth } = await supabase.auth.getUser(authorization.replace(/^Bearer\s+/i, ''))
   const user = auth?.user
   if (!user) return json({ error: 'Vous devez être connecté', code: 'auth' }, 401)
+  if (isOAuthToken(authorization)) return json(OAUTH_NOT_ALLOWED, 403)
 
   const admin = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
     auth: { persistSession: false, autoRefreshToken: false },

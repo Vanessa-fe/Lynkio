@@ -12,6 +12,7 @@
 
 import { createClient } from '@supabase/supabase-js'
 import { accountPlan, planDenial } from '../_shared/plan.ts'
+import { isOAuthToken, OAUTH_NOT_ALLOWED } from '../_shared/oauth-guard.ts'
 
 // Le site en production (filonea.fr, filonea.com, et l'adresse Netlify avec ses aperçus de déploiement),
 // et le développement local
@@ -47,6 +48,7 @@ Deno.serve(async (request) => {
   const { data: auth } = await admin.auth.getUser(token)
   const email = auth?.user?.email
   if (!email) return json({ error: 'Vous devez être connecté' }, 401)
+  if (isOAuthToken(token)) return json(OAUTH_NOT_ALLOWED, 403)
 
   // Extension LinkedIn : offre Pro
   const denial = planDenial(await accountPlan(admin, auth.user!.id), true)
