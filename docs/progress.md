@@ -125,7 +125,7 @@ appliquées avec feu vert.
 - PR #236 fusionnée le 4/12 à 17 h 12 (16 h 12 UTC) ; code Next mis en ligne par Vanessa. Vérifié en ligne le 4/12 :
   tableau de bord ouvert avec une session normale, `/api/mcp` répond (`whoami` et `search_prospects` en 200, sans
   écriture).
-- 12 fonctions Edge redéployées le 4/12 vers 18 h 30 (17 h 30 UTC), feu vert de Vanessa. Incident : le script
+- 12 fonctions Edge redéployées le 4/12 entre 17 h 22 et 17 h 24 (16 h 22 à 16 h 24 UTC), feu vert de Vanessa. Incident : le script
   d'ajout de la garde avait placé l'import au milieu d'un import sur plusieurs lignes dans `company-deep-dive` et
   `signal-advisor` ; Supabase a refusé leur déploiement (l'ancienne version est restée en ligne, rien de cassé).
   Corrigé par #238, puis redéployées. Ni le typecheck (qui ne couvre pas `supabase/functions`) ni le test local
