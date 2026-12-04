@@ -57,16 +57,32 @@ export async function checkResourceMetadata(local, { mcpUrl, appUrl, appApiUrl }
   const spoofed = await getWithHost(metadataUrl, 'evil.example')
   expect(spoofed.status === 200 && spoofed.body?.resource === mcpUrl, `Host trafiqué : resource inchangé (reçu ${spoofed.body?.resource})`)
 
-  // Cas 8 : fiche du serveur OAuth, à la première adresse que la spec MCP fait essayer, avec un issuer identique.
-  // Lue directement sur Supabase local : l'app passe par un relais qui ajoute du retard (autre port), dont Supabase
-  // ignore l'existence ; en production, pas de relais, les deux adresses sont les mêmes.
+  // Cas 8 : fiche du serveur OAuth, avec un issuer identique à celui que l'on publie (règle de la spec MCP).
+  // Adresses essayées dans l'ordre de la spec (émetteur avec chemin), puis celle d'Auth elle-même : la passerelle
+  // locale (Kong) n'envoie à Auth que /auth/v1/…, alors que la plateforme Supabase sert aussi les adresses
+  // « path insertion » à la racine (doc « MCP Authentication »). Lue directement sur Supabase local : l'app passe
+  // par un relais qui ajoute du retard (autre port) ; en production, pas de relais, les deux adresses sont les mêmes.
   const localIssuer = `${local.url}/auth/v1`
-  const as = await fetch(`${local.url}/.well-known/oauth-authorization-server/auth/v1`)
-  const asDoc = await as.json().catch(() => null)
-  expect(as.status === 200, `fiche du serveur OAuth : 200 (reçu ${as.status})`)
-  expect(asDoc?.issuer === localIssuer, `issuer de la fiche = ${localIssuer} (reçu ${asDoc?.issuer})`)
-  expect(typeof asDoc?.registration_endpoint === 'string', 'enregistrement dynamique annoncé (DCR)')
-  console.log(`Fiche du serveur OAuth local : portées ${JSON.stringify(asDoc?.scopes_supported)}, resource accepté : ${JSON.stringify(asDoc?.resource_parameter_supported ?? 'non dit')}`)
+  const candidates = [
+    { url: `${local.url}/.well-known/oauth-authorization-server/auth/v1`, spec: true },
+    { url: `${local.url}/.well-known/openid-configuration/auth/v1`, spec: true },
+    { url: `${localIssuer}/.well-known/openid-configuration`, spec: true },
+    { url: `${localIssuer}/.well-known/oauth-authorization-server`, spec: false },
+  ]
+  let found = null
+  for (const candidate of candidates) {
+    const response = await fetch(candidate.url)
+    const body = response.ok ? await response.json().catch(() => null) : null
+    console.log(`Fiche du serveur OAuth : ${candidate.url} → ${response.status}`)
+    if (!found && body?.issuer) found = { ...candidate, body }
+  }
+  expect(found !== null, 'fiche du serveur OAuth trouvée')
+  expect(found?.body?.issuer === localIssuer, `issuer de la fiche = ${localIssuer} (reçu ${found?.body?.issuer})`)
+  expect(typeof found?.body?.registration_endpoint === 'string', 'enregistrement dynamique annoncé (DCR)')
+  if (found && !found.spec) {
+    console.log('Attention : en local, la fiche n’est servie qu’à une adresse que la spec MCP ne fait pas essayer (limite de la passerelle locale). À vérifier en ligne : /.well-known/oauth-authorization-server/auth/v1 sur supabase.co.')
+  }
+  console.log(`Fiche du serveur OAuth local : portées ${JSON.stringify(found?.body?.scopes_supported)}, iss dans la réponse : ${JSON.stringify(found?.body?.authorization_response_iss_parameter_supported ?? 'non dit')}`)
 
   console.log(
     problems.length === 0
