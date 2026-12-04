@@ -580,8 +580,126 @@ chacune mise en ligne et testée avant la suivante.
       | texte ordinaire (accents, guillemets, emoji) | les deux | inchangé |
       | prompt complet de chaque fonction avec une donnée piégée | assemblage | une seule balise fermante par bloc, aucune
         section `## ` en plus |
-- [ ] O1 Durcissement : RLS restrictive pour les jetons avec `client_id` (aucun `DELETE`, tables CRM seulement),
-      garde dans les fonctions Supabase sensibles, inventaire des RPC `SECURITY DEFINER`, API Auth vérifiée
+- [x] O1 (codé et testé le 4/12, à mettre en ligne) Durcissement : RLS restrictive pour les jetons avec `client_id` (aucun `DELETE`, tables CRM seulement),
+      garde dans les fonctions Supabase sensibles, inventaire des RPC `SECURITY DEFINER`, API Auth vérifiée.
+      Plan détaillé ci-dessous (validé le 4/12).
+
+### O1 — Plan détaillé (validé le 4/12)
+
+**Règle.** Un jeton OAuth (claim `client_id`) ne sert qu'au serveur MCP : il peut faire ce que font les outils MCP,
+rien d'autre. Les sessions de l'app (sans `client_id`) ne changent pas, ni le jeton de test du Compte Test.
+
+**Constat (vérifié le 4/12).** Un jeton OAuth est une session Supabase complète. L'assistant qui le détient peut
+frapper à quatre portes, pas seulement `/api/mcp` :
+
+| Porte | État aujourd'hui | Ce qu'O1 fait |
+|---|---|---|
+| API Auth (mot de passe, e-mail, MFA, identités, déconnexion) | **Déjà fermée par Supabase** : le projet tourne sur Auth v2.199.0 ; depuis la 2.198 (correctif #2898 du 3/11), un jeton OAuth est refusé partout sauf `GET /user` et `/oauth/userinfo` | Rien ; vérifié pour de vrai en O5 |
+| API REST de la base (la clé publique est publique) | 44 tables, toutes en RLS ; 11 fonctions `SECURITY DEFINER` appelables par `authenticated` | Migration 00111 |
+| Fonctions Edge | 12 fonctions acceptent le jeton via `getUser` (qui reste ouvert aux jetons OAuth) : `delete-account`, `billing`, `extension-connect`, `hunter`, `prospection-run`, et les fonctions IA `sophie-chat`, `draft-message`, `company-deep-dive`, `linkedin-posts`, `signal-advisor`, `strategy-assistant`, `sophie-digest` | Garde partagée |
+| App Next (cookie fabriqué avec le jeton) | `getClaims()` l'accepterait comme une session : écrans, server actions, y compris celles qui utilisent la clé `service_role` | Garde dans `getAuthUser` et le middleware |
+
+**Ce que le MCP utilise (liste autorisée).** Relevé dans `src/lib/mcp` et `src/lib/services` ; les déclencheurs
+lancés par ces écritures (avancement de l'étape, engagement, score) passent par les mêmes tables.
+
+| Table | Lire | Ajouter | Modifier | Supprimer |
+|---|---|---|---|---|
+| `companies`, `company_contacts`, `company_interactions`, `reminders` | oui | oui | oui | **non** |
+| `company_signals` (recalculés par les déclencheurs de `companies` : site, technologies) | oui | oui | oui | non |
+| `mcp_tool_calls` (journal), `company_qualifications` (historique du score) | oui | oui | non | non |
+| `pipeline_stages`, `lead_sources`, `user_profiles`, et ce que lit le calcul du score : `icp_profiles`, `prospect_strategies`, `company_deep_analyses`, `profession_signals`, `professions`, `signal_types` | oui | non | non | non |
+| Les 28 autres tables (facturation, clés API, réglages, Sophie, LinkedIn, listes, rétention, journaux…) | non | non | non | non |
+
+Ajout pendant le codage (4/12) : les déclencheurs lancés par une écriture du MCP (score, signaux du site, avancement
+de l'étape) tournent avec les droits de l'utilisatrice, donc sous la RLS. Avec la première liste, le score d'une fiche
+créée par un assistant ne voyait plus le client idéal (aucune erreur, juste un autre score) et une fiche avec un site
+ne pouvait plus être créée. D'où les lignes `company_signals`, `company_qualifications` et les réglages lus par le
+score ; le test compare le score d'une fiche créée par OAuth et par une session.
+
+Vues (`reminders_open`, `contact_outreach`, `exchange_follow_ups`) : `security_invoker`, elles suivent les tables.
+Fonctions `SECURITY INVOKER` (`create_prospect`, `search_prospects`, `simplify_pipeline`…) : soumises à la RLS,
+donc couvertes par les mêmes règles.
+
+**Migration 00111** (change un comportement : réécrit des fonctions utilisées → ton OK au moment de la mise en ligne)
+1. `public.is_oauth_client()` : vrai si le jeton porte un `client_id` non vide. Appelée sous la forme
+   `(select public.is_oauth_client())` dans les règles, pour être calculée une fois par requête et non par ligne.
+2. Règles **restrictives** (`AS RESTRICTIVE`, elles s'ajoutent aux règles existantes sans les remplacer) :
+   - 5 tables du CRM : `DELETE` refusé aux jetons OAuth ;
+   - 9 tables en lecture : `INSERT`, `UPDATE`, `DELETE` refusés ;
+   - 2 tables en ajout seul : `UPDATE`, `DELETE` refusés ;
+   - les 28 autres : tout refusé (`FOR ALL`), posé par une boucle sur toutes les tables restantes.
+3. Garde en tête des fonctions `SECURITY DEFINER` appelables (la RLS ne les arrête pas) : `save_my_api_key`,
+   `delete_my_api_key`, `purge_my_inactive_prospects`, `set_sophie_preferences` (2 versions),
+   `log_my_data_access`, `hit_my_rate_limit`, `brevo_contact`, `submit_support_request`, `suggest_search_keywords`
+   → refus `42501` pour un jeton OAuth (`suggest_search_keywords`, fonction SQL : aucune suggestion). Corps recopié à l'identique depuis la base en ligne, seule la garde est
+   ajoutée. Laissées ouvertes : `hit_my_mcp_call` (contrôle d'appel du MCP) et `opt_out_by_token` (lien
+   d'opposition des e-mails, déjà public).
+4. `rate_limits` : retrait des droits de table d'`authenticated` et `anon` (dette notée ; déjà fermée par la RLS).
+
+**Fonctions Edge** (redéploiement de 12 fonctions → ton OK au moment de la mise en ligne)
+- `_shared/user-auth.ts` : `getAppUser(admin, request)` appelle `getUser`, puis lit le jeton (déjà vérifié) et
+  refuse `403 oauth_not_allowed` s'il porte un `client_id`. Remplace l'appel direct à `getUser` dans les 12.
+
+**App Next** (code seul)
+- `getAuthUser` (`src/lib/supabase/auth.ts`) et le middleware : des claims avec `client_id` = pas connecté.
+  `/api/mcp` n'est pas touché (il vérifie le jeton lui-même dans `src/lib/mcp/bearer.ts`).
+
+**Test que rien n'est oublié plus tard.** `supabase/tests/oauth_hardening.sql` vérifie que **chaque** table de
+`public` a une règle restrictive OAuth, et que chaque fonction `SECURITY DEFINER` exécutable par `authenticated`
+est dans la liste gardée ou la liste laissée ouverte : une nouvelle table ou fonction sans décision fait échouer
+le test.
+
+**Comment on teste pour de vrai avant O4.** `npm run test:integration` sur la base locale, avec un vrai jeton OAuth :
+activer le serveur OAuth dans `supabase/config.toml` (local seulement) et faire le parcours complet dans le test
+(enregistrement du client, autorisation, consentement par l'API, échange du code avec PKCE). Si la CLI locale ne le
+permet pas : jeton signé avec la clé locale et `client_id` ajouté, en le disant.
+
+**Choix écartés.**
+- Un contrôle global avant chaque requête REST (`db_pre_request` de PostgREST) : une seule fonction pour tout,
+  mais une erreur dedans casserait toutes les requêtes de l'app ; la RLS limite la casse à une table.
+- Un hook « Custom Access Token » qui changerait l'audience des jetons OAuth : ne bloque pas l'API REST (le rôle
+  reste `authenticated`) ; utile plus tard pour lier le jeton à l'URL du MCP.
+
+**Cas de test**
+
+| # | Jeton | Action | Attendu |
+|---|---|---|---|
+| 1 | OAuth | Les 7 outils MCP (lire, créer une fiche, relance, échange) | OK, comme avec une session |
+| 2 | OAuth | REST : lire `companies` | ses fiches seulement |
+| 3 | OAuth | REST : `DELETE` sur `companies`, `reminders`, `company_interactions`, `company_contacts` | 0 ligne supprimée |
+| 4 | OAuth | REST : lire `billing`, `user_api_keys`, `sophie_messages`, `prospection_settings` | 0 ligne |
+| 5 | OAuth | REST : modifier `user_profiles`, `pipeline_stages` ; ajouter dans `prospect_lists` | refusé ou 0 ligne |
+| 6 | OAuth | RPC `save_my_api_key`, `purge_my_inactive_prospects`, `set_sophie_preferences` | erreur `42501` |
+| 7 | OAuth | RPC `simplify_pipeline` (invoker) | aucune étape supprimée |
+| 8 | OAuth | RPC `hit_my_mcp_call`, `search_prospects`, `create_prospect` | OK |
+| 9 | OAuth | Fonctions Edge `delete-account`, `billing`, `sophie-chat` | `403`, compte intact |
+| 10 | OAuth | Cookie de l'app fabriqué avec le jeton, ouverture du tableau de bord | renvoyé vers `/login` |
+| 11 | Session normale | Les mêmes actions (3 à 10) | inchangées (OK) |
+| 12 | Jeton de test du Compte Test (sans `client_id`) | Outils MCP | OK (`scripts/jeton-test.mjs` marche toujours) |
+| 13 | OAuth | `PUT /auth/v1/user` (changer l'e-mail) | `403` de Supabase (vérifié en O5, en ligne) |
+| 14 | — | Nouvelle table sans règle OAuth | `oauth_hardening.sql` échoue |
+
+**Résultats (4/12, branche `docs/o1-plan`, PR #236)**
+- Base locale alignée sur la production : Auth v2.199.0 (`supabase/.temp/gotrue-version`, local), serveur OAuth
+  local activé dans `supabase/config.toml` (`[auth.oauth_server]`, local seulement).
+- `npm run test:integration` : OK, avec un **vrai** jeton OAuth du serveur local (enregistrement du client, demande
+  avec PKCE, lecture de la demande puis accord par l'API de consentement, échange du code). Cas 1 à 13 vérifiés,
+  dont le score identique et le changement d'e-mail refusé (403 de Supabase, cas 13 vérifié en local sur 2.199).
+- `supabase/tests/oauth_hardening.sql` : OK. Il échoue bien si on retire une règle (fiche supprimable, `billing`
+  lisible), si le score ne lit plus le client idéal, ou si une nouvelle table arrive sans règle (essais du 4/12).
+- Garde des fonctions Edge prouvée : sans elle, `delete-account` appelée avec le jeton OAuth **supprimait le compte**
+  (200, base locale) ; avec, 403 `oauth_not_allowed`. Garde de l'app prouvée de même (cookie fabriqué : tableau de
+  bord ouvert sans elle). Le test redémarre les fonctions Edge locales au départ (sinon l'ancienne version reste
+  en mémoire).
+- Les fonctions Edge vérifient la demande avant le jeton : la garde s'applique dès que la demande est valide.
+- `npm run check` 276/276, typecheck et lint OK ; Compte Test toujours connecté dans l'aperçu.
+
+**En ligne.** 00111 appliquée en production le 4/12 (feu vert de Vanessa) ; test SQL réussi en ligne, transaction
+annulée. Restent le code Next et les 12 fonctions Edge.
+
+**Ordre de mise en ligne.** Aucun jeton OAuth n'existe tant qu'O4 n'est pas fait, donc pas de risque pendant la
+mise en ligne : 00111 (ton OK), code Next (toi), 12 fonctions Edge (ton OK). O4 seulement quand les trois sont en
+ligne. Une seule PR pour O1.
 - [ ] O2 Page `/oauth/consent` + « Paramètres > Assistants connectés » (liste et révocation). À prendre en compte :
       un jeton reste valable jusqu'à son expiration (≈ 1 h), même après déconnexion ou révocation (vérification de
       signature sans appel réseau, étape 7)

@@ -9,6 +9,7 @@
 
 import { createClient } from '@supabase/supabase-js'
 import { stripeRequest } from '../_shared/stripe.ts'
+import { isOAuthToken, OAUTH_NOT_ALLOWED } from '../_shared/oauth-guard.ts'
 
 const CONFIRMATION = 'SUPPRIMER'
 
@@ -28,6 +29,7 @@ Deno.serve(async (request) => {
   const { data: auth } = await admin.auth.getUser(token)
   const userId = auth?.user?.id
   if (!userId) return json({ error: 'Vous devez être connecté' }, 401)
+  if (isOAuthToken(token)) return json(OAUTH_NOT_ALLOWED, 403)
 
   // Abonnement en cours : résilié tout de suite chez Stripe, pour ne plus rien prélever
   const { data: billing } = await admin.from('billing').select('stripe_subscription_id, status').eq('user_id', userId).maybeSingle()

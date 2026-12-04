@@ -20,6 +20,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { runProspection, startRun } from './runner.ts'
 import { isScheduledCall } from '../_shared/cron-auth.ts'
 import { accountPlan, COUNTED_RUNS_FILTER, NO_ACCESS_MESSAGE, parisMidnight, PLAN_LIMITS, weeklyRunAvailableAt, type Plan } from '../_shared/plan.ts'
+import { isOAuthToken, OAUTH_NOT_ALLOWED } from '../_shared/oauth-guard.ts'
 
 // Fourni par le runtime Supabase : garde la fonction en vie après la réponse
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void }
@@ -79,6 +80,7 @@ Deno.serve(async (request) => {
     if (error || !data.user) {
       return json({ error: 'Vous devez être connecté' }, 401)
     }
+    if (isOAuthToken(token)) return json(OAUTH_NOT_ALLOWED, 403)
 
     const plan = await accountPlan(admin, data.user.id)
     if (!plan) return json({ error: NO_ACCESS_MESSAGE, code: 'no_access' }, 403)

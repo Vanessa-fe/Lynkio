@@ -77,6 +77,13 @@ refresh_token_reuse_interval = 10
 # Allow/disallow new user signups to your project.
 enable_signup = true
 
+[auth.oauth_server]
+# Serveur OAuth de la base LOCALE seulement (tests d'intégration, étape O1) : en ligne, il se règle dans le tableau
+# de bord Supabase (étape O4). Les jetons qu'il émet portent un client_id.
+enabled = true
+allow_dynamic_registration = true
+authorization_url_path = "/oauth/consent"
+
 [auth.email]
 # Allow/disallow new user signups via email to your project.
 enable_signup = true

@@ -2,6 +2,7 @@ import { LEGAL_ROUTES, PUBLIC_ROUTES } from '@/lib/constants/legal'
 import { createServerClient } from '@supabase/ssr'
 import { type NextRequest, NextResponse } from 'next/server'
 import type { Database } from '@/types/database'
+import { isOAuthClaims } from './oauth-claims'
 
 /**
  * Client Supabase pour le middleware
@@ -42,7 +43,8 @@ export async function updateSession(request: NextRequest) {
   // getClaims() rafraîchit la session si besoin, puis vérifie le jeton avec la clé
   // publique du projet (ES256), sans appel réseau à chaque page (contrairement à getUser()).
   const { data: claimsData } = await supabase.auth.getClaims()
-  const user = claimsData?.claims ?? null
+  // Jeton OAuth d'un assistant placé dans un cookie : « pas connecté », il ne sert qu'au serveur MCP (étape O1)
+  const user = claimsData?.claims && !isOAuthClaims(claimsData.claims) ? claimsData.claims : null
 
   // Compatibilité avec les anciens emails de récupération qui pointaient
   // directement vers une route inexistante.

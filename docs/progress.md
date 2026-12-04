@@ -109,6 +109,23 @@ appliquées avec feu vert.
   d'e-mail est rédigé normalement (non enregistré).
 - Ensuite : O1 à O5 (OAuth).
 
+**O1, durcissement des jetons OAuth (PR #236, codée et testée le 4/12 ; à mettre en ligne)**
+- Fait : 00111 (`is_oauth_client()`, règles RLS restrictives sur les 44 tables, garde dans 10 fonctions
+  `SECURITY DEFINER`, droits retirés sur `rate_limits`) ; garde `_shared/oauth-guard.ts` dans 12 fonctions Edge ;
+  `getAuthUser` et le middleware traitent un cookie avec jeton OAuth comme « pas connecté ».
+- Décisions : liste autorisée élargie à ce que lisent et écrivent les déclencheurs du MCP (score, signaux) ; un oubli
+  faussait le score sans erreur. Contrôle global `db_pre_request` écarté (une erreur casserait toute l'app).
+  L'API Auth refuse déjà les jetons OAuth (Supabase 2.198+), rien à faire.
+- Tests : `npm run test:integration` avec un vrai jeton OAuth du serveur OAuth local (activé dans
+  `supabase/config.toml`, local seulement), test SQL `oauth_hardening.sql`, `npm run check` 276/276. Sans la garde,
+  `delete-account` supprimait le compte avec un jeton OAuth (vu en local).
+- 00111 **appliquée en production le 4/12** (feu vert de Vanessa) : empreintes des 64 règles et des fonctions
+  identiques à la base locale testée ; `oauth_hardening.sql` réussi en ligne (transaction annulée, aucune trace) ;
+  l'app en ligne fonctionne pour le Compte Test (fiches, compteurs).
+- Reste à mettre en ligne (ton OK à chaque fois) : 2) code Next (toi) ; 3) redéploiement des 12 fonctions Edge.
+  Aucun jeton OAuth n'existe avant O4, donc l'ordre est sans risque.
+- Ensuite : O2 (page `/oauth/consent` et « Assistants connectés »).
+
 **Contrôle des appels en un aller-retour (#231 fusionnée ; 00110 appliquée en production le 4/12)**
 - Fait : `hit_my_mcp_call()` (00110, additive) compte l'appel (minute, jour ; mêmes seaux qu'avant) et rend
   l'abonnement, en un seul aller-retour au lieu de deux ; la décision reste dans Next (`getAccess`, `PLAN_LIMITS`).

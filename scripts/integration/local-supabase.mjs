@@ -3,6 +3,7 @@
 // l'adresse lue doit être 127.0.0.1 ou localhost.
 
 import { execFileSync, spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 
 const ROOT = new URL('../../', import.meta.url).pathname
 const LOCAL_HOSTS = new Set(['127.0.0.1', 'localhost', '[::1]'])
@@ -77,6 +78,37 @@ export function localQuery(sql) {
   const result = supabase(['db', 'query', '--local', sql], { capture: true })
   if (result.status !== 0) throw new Error(`Requête locale refusée : ${result.stderr || result.stdout}`)
   return result.stdout
+}
+
+/**
+ * Fichier SQL de plusieurs instructions lancé sur la base locale par psql dans son conteneur (supabase db query
+ * n'accepte qu'une instruction). Sortie texte ; arrêt à la première erreur.
+ */
+export function localQueryFile(path) {
+  const container = execFileSync('docker', ['ps', '--filter', 'name=supabase_db_', '--format', '{{.Names}}'], { encoding: 'utf8' })
+    .split('\n')[0]
+    ?.trim()
+  if (!container) throw new Error('Conteneur de la base locale introuvable')
+  const result = spawnSync('docker', ['exec', '-i', container, 'psql', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1', '-q'], {
+    input: readFileSync(path),
+    encoding: 'utf8',
+  })
+  if (result.status !== 0) throw new Error(`Fichier SQL en échec : ${result.stderr || result.stdout}`)
+  return result.stdout
+}
+
+/**
+ * Fonctions Edge locales relancées : le serveur local garde en mémoire une version déjà chargée d'une fonction ; on
+ * teste ainsi le code du dossier tel qu'il est (vu le 4/12 : une garde retirée restait active jusqu'au redémarrage).
+ */
+export function restartEdgeRuntime() {
+  const container = execFileSync('docker', ['ps', '--filter', 'name=supabase_edge_runtime_', '--format', '{{.Names}}'], {
+    encoding: 'utf8',
+  })
+    .split('\n')[0]
+    ?.trim()
+  if (!container) throw new Error('Serveur local des fonctions Edge introuvable')
+  execFileSync('docker', ['restart', container], { stdio: 'ignore' })
 }
 
 /** Base locale vide, toutes les migrations, puis supabase/seed.sql (qui coupe tout appel vers la production) */

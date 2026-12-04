@@ -5,6 +5,7 @@ import { createClient } from '@supabase/supabase-js'
 import { loadAiAccess, generateJson, recordAiUsage } from '../_shared/ai.ts'
 import { UserFacingError } from '../_shared/errors.ts'
 import { accountPlan, planDenial } from '../_shared/plan.ts'
+import { isOAuthToken, OAUTH_NOT_ALLOWED } from '../_shared/oauth-guard.ts'
 
 // Même liste que les autres fonctions appelées depuis le navigateur (draft-message, strategy-assistant)
 const ALLOWED_ORIGINS = [
@@ -42,6 +43,7 @@ Deno.serve(async request => {
   const client = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } } })
   const { data: { user } } = await client.auth.getUser(auth.replace(/^Bearer\s+/i, ''))
   if (!user) return json({ error: 'Connectez-vous pour lire ce bilan.' }, 401)
+  if (isOAuthToken(auth)) return json(OAUTH_NOT_ALLOWED, 403)
   try {
     const { data: report, error } = await client.from('sophie_notifications')
       .select('period_start,period_end,counts').eq('id', body.id).eq('user_id', user.id).eq('kind', 'digest').maybeSingle()
