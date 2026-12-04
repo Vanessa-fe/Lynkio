@@ -15,8 +15,8 @@ import { createClient } from '@supabase/supabase-js'
 import { accountPlan, planDenial } from '../_shared/plan.ts'
 import { generateJson, loadAiAccess, recordAiUsage } from '../_shared/ai.ts'
 import { UserFacingError } from '../_shared/errors.ts'
-import {
 import { isOAuthToken, OAUTH_NOT_ALLOWED } from '../_shared/oauth-guard.ts'
+import {
   MAX_RECOMMENDED_EVENTS,
   MAX_RECOMMENDED_WEIGHT,
   opportunityEventsFor,

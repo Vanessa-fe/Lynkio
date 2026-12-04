@@ -24,8 +24,8 @@ import {
   readSignalRecommendation,
   type OpportunityEvent,
 } from '../_shared/signal-capabilities.ts'
-import {
 import { isOAuthToken, OAUTH_NOT_ALLOWED } from '../_shared/oauth-guard.ts'
+import {
   DEFAULT_EVENT_VALIDITY_DAYS,
   checkIdentity,
   displayedSummary,
