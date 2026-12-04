@@ -5,8 +5,13 @@
 /** Seul motif d'un refus, quelle qu'en soit la raison : rien qui aide à deviner ce qui manque */
 export const INVALID_TOKEN = 'invalid_token'
 
-/** En-tête d'une réponse 401 : le motif seul, sans description */
-export const WWW_AUTHENTICATE = `Bearer realm="filonea", error="${INVALID_TOKEN}"`
+/**
+ * En-tête d'une réponse 401 : le motif seul, sans description, et l'adresse des métadonnées OAuth du serveur
+ * (étape O3, RFC 9728) pour que l'assistant sache où demander un jeton.
+ */
+export function wwwAuthenticate(resourceMetadataUrl: string): string {
+  return `Bearer realm="filonea", error="${INVALID_TOKEN}", resource_metadata="${resourceMetadataUrl}"`
+}
 
 /** Le jeton d'un en-tête « Authorization: Bearer … », ou null (absent, vide, autre schéma) */
 export function bearerToken(header: string | null | undefined): string | null {

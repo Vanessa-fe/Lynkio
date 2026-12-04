@@ -703,7 +703,7 @@ ligne. Une seule PR pour O1.
 - [x] O2 (en ligne le 4/12, PR #243 ; 00112 appliquée en production le 4/12) Page `/oauth/consent` + « Paramètres > Assistants connectés » (liste et révocation), plan détaillé ci-dessous. À prendre en compte :
       un jeton reste valable jusqu'à son expiration (≈ 1 h), même après déconnexion ou révocation (vérification de
       signature sans appel réseau, étape 7)
-- [ ] O3 Métadonnées RFC 9728 pour `https://filonea.fr/api/mcp`
+- [ ] O3 Métadonnées RFC 9728 pour `https://filonea.fr/api/mcp` (PR #245, fusionnée le 4/12 ; plan détaillé ci-dessous)
 - [ ] O4 Réglages Supabase (Vanessa) : OAuth Server, Authorization Path `/oauth/consent`, DCR
 - [ ] O5 Test dans Claude avec le Compte Test, après mise en ligne
 
@@ -814,6 +814,108 @@ s'ouvre et dit « demande plus valable », la carte affiche « Aucun assistant c
 Rien ne change pour les utilisatrices avant O4.
 
 ---
+
+### O3 — Plan détaillé (validé le 4/12)
+
+**But.** Quand Claude (ou un autre assistant) appelle `/api/mcp` sans jeton, il reçoit un 401 qui lui dit **où
+trouver la fiche d'identité du serveur** ; cette fiche lui dit **quel serveur OAuth** délivre les jetons (Supabase).
+C'est le maillon qui manque pour qu'O4 (activation du serveur OAuth) et O5 (test dans Claude) marchent.
+
+Sources vérifiées le 4/12 : spec MCP 2026-07-28 (Authorization, Authorization Server Discovery), doc Supabase
+« MCP Authentication » et `@supabase/server` (`withOAuthProtectedResource`).
+
+#### Ce que dit la spec (2026-07-28)
+
+- Le serveur MCP **doit** publier ses métadonnées RFC 9728 avec au moins un `authorization_servers`.
+- Découverte : en-tête `WWW-Authenticate: Bearer resource_metadata="…"` sur le 401 **ou** adresse bien connue.
+  Les clients lisent d'abord l'en-tête, sinon essaient `/.well-known/oauth-protected-resource/api/mcp`, puis
+  `/.well-known/oauth-protected-resource`.
+- Le client cherche ensuite les métadonnées du serveur OAuth. Pour Supabase, l'émetteur est
+  `https://<ref>.supabase.co/auth/v1` et sa fiche est à `/.well-known/oauth-authorization-server/auth/v1` : c'est
+  exactement la première adresse que la spec fait essayer. Rien à faire de notre côté.
+- `scope` dans l'en-tête et `scopes_supported` : recommandés, pas obligatoires. Sans eux, le client ne demande
+  aucune portée.
+
+#### Ce qui change (une PR, sans migration, sans fonction Edge)
+
+1. **Nouvelle route** `src/app/.well-known/oauth-protected-resource/api/mcp/route.ts` (GET et OPTIONS) :
+
+   ```json
+   {
+     "resource": "https://filonea.fr/api/mcp",
+     "authorization_servers": ["https://kifzcqxasqpcstujihqt.supabase.co/auth/v1"],
+     "bearer_methods_supported": ["header"],
+     "resource_name": "Filonea"
+   }
+   ```
+   - `resource` = `SITE_URL` (`src/lib/site.ts`) + `/api/mcp` ; `authorization_servers` =
+     `NEXT_PUBLIC_SUPABASE_URL` + `/auth/v1`. Rien d'écrit en dur : en local, la même route donne
+     `http://localhost:3000/api/mcp` et le Supabase local (utile au test d'intégration).
+   - Jamais l'hôte de la requête : un en-tête `Host` trafiqué ne doit pas changer ce que l'on publie.
+   - CORS ouvert (`Access-Control-Allow-Origin: *`) : document public, lisible par un client dans un navigateur.
+   - `Cache-Control: public, max-age=3600`.
+   - Déjà exclue du middleware (`src/proxy.ts` laisse passer `/.well-known/` depuis l'étape 7).
+2. **Logique pure** dans `src/lib/mcp/resource-metadata.ts` (construction du document et de l'adresse), testée par
+   `npm run check`, comme `bearer.ts`.
+3. **En-tête du 401** (`src/lib/mcp/bearer.ts`) :
+   `Bearer realm="filonea", error="invalid_token", resource_metadata="https://filonea.fr/.well-known/oauth-protected-resource/api/mcp"`.
+   Toujours aucune raison donnée (règle de sécurité inchangée). Vaut aussi pour « session fermée » (O2).
+4. Docs : section O3 dans `mcp-plan.md`, `progress.md`.
+
+#### Choix et compromis (à valider)
+
+- **Seulement l'adresse avec chemin**, pas `/.well-known/oauth-protected-resource` à la racine. La RFC 9728 veut
+  que `resource` corresponde à l'adresse d'où la fiche est lue : à la racine, la ressource serait
+  `https://filonea.fr` (tout le site), ce qui est faux. Claude lit l'en-tête, donc il trouve la bonne adresse.
+- **Pas de `scopes_supported`** : nos outils n'utilisent pas de portées (les droits viennent de la RLS et du
+  durcissement O1). Les portées de Supabase (`openid`, `email`, `profile`, `phone`) ne décrivent pas nos outils.
+  À revoir en O5 si Claude ou Supabase en exigent une.
+- **Audience du jeton (point ouvert, pas corrigeable en O3).** La spec demande que le serveur MCP vérifie que le
+  jeton a été émis *pour lui* (RFC 8707). Les jetons Supabase ont toujours `aud = "authenticated"` et la doc de
+  Supabase ne mentionne pas le paramètre `resource`. Pourquoi le risque reste faible : le seul autre « serveur »
+  qui accepte ces jetons est l'API de Supabase du même projet, déjà limitée par O1 à ce que font les outils MCP.
+  À vérifier en O5 : décoder un vrai jeton (sans l'enregistrer) pour voir si Supabase y met `resource`. Si oui,
+  on l'exigera dans `acceptClaims`.
+- Pas de dépendance en plus : `@supabase/server` (`withOAuthProtectedResource`) fait la même chose, mais il est
+  pensé pour les fonctions Edge (Deno) et ajouterait un paquet pour 30 lignes.
+
+#### Cas de test
+
+| # | Cas | Attendu |
+|---|---|---|
+| 1 | `GET /.well-known/oauth-protected-resource/api/mcp` | 200, JSON ci-dessus, `resource` = `SITE_URL/api/mcp` |
+| 2 | Même adresse, `OPTIONS` (préflight) | 204, CORS `*`, méthodes `GET, OPTIONS` |
+| 3 | Même adresse, `POST` | 405 |
+| 4 | `GET` avec `Host: evil.example` | `resource` inchangé (vient de `SITE_URL`) |
+| 5 | `POST /api/mcp` sans jeton | 401, en-tête avec `resource_metadata` = adresse du cas 1 |
+| 6 | Jeton invalide / session fermée | 401, même en-tête, aucune raison |
+| 7 | `resource_metadata` de l'en-tête, lu tel quel | renvoie bien le document du cas 1 (test d'intégration) |
+| 8 | `authorization_servers[0]` + `/.well-known/oauth-authorization-server/auth/v1` sur le Supabase local | 200, `issuer` identique à `authorization_servers[0]` (règle de la spec) |
+| 9 | `NEXT_PUBLIC_APP_URL` absent ou mal saisi | `https://filonea.fr/api/mcp` (repli de `SITE_URL`) |
+| 10 | Pas connecté, adresse `.well-known` | pas de renvoi vers `/login` (middleware) |
+
+Tests : `mcp-resource-metadata.check.ts` (cas 1 à 4, 9), `mcp-bearer.check.ts` mis à jour (5, 6),
+`npm run test:integration` (7, 8, 10). Puis après mise en ligne : `curl` sur `filonea.fr` (1, 5).
+
+#### Ordre
+
+Aucun risque à la mise en ligne : sans serveur OAuth activé (O4), les métadonnées ne servent à rien d'autre.
+1. PR O3 (code + docs), tests verts, je fusionne. 2. Tu mets en ligne. 3. Je vérifie en ligne (cas 1 et 5).
+4. O4 (tes réglages Supabase), puis O5.
+
+#### Résultats (4/12)
+
+- `npm run check` 287/287 (`mcp-resource-metadata.check.ts` : cas 1, 4, 5, 6, 9 ; `mcp-bearer.check.ts` à jour),
+  typecheck et lint OK.
+- Vérifié avec `next dev` (port 3100, sans base) : cas 1 (200, CORS, cache 1 h), 2 (204), 3 (405), 4 (`Host:
+  evil.example` sans effet), 5 et 6 (401 avec `resource_metadata`), 10 (pas de renvoi vers `/login`) ; la racine
+  `/.well-known/oauth-protected-resource` répond 404, comme voulu.
+- `npm run test:integration` OK sur le Mac de Vanessa le 4/12 à 23 h 43 (22 h 43 UTC), avec
+  `scripts/integration/metadata-checks.mjs` (cas 2 à 8). Fiche du serveur OAuth local : `issuer` identique à celui
+  publié ; en local, la passerelle (Kong) ne sert pas les adresses à la racine (`/.well-known/…/auth/v1` → 404), mais
+  `/auth/v1/.well-known/openid-configuration` (3e adresse de la spec) répond : un client MCP la trouve quand même.
+  Portées annoncées : `openid profile email phone offline_access` ; `authorization_response_iss_parameter_supported`
+  non annoncé. À vérifier en ligne après O4 : les adresses à la racine de `supabase.co`.
 
 ## Dette technique repérée (non corrigée sauf mention)
 

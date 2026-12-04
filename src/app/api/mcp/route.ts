@@ -1,7 +1,9 @@
 import { after } from 'next/server'
 import { createMcpHandler, originValidationResponse } from '@modelcontextprotocol/server'
 import { buildFiloneaServer } from '@/lib/mcp/server'
-import { INVALID_TOKEN, WWW_AUTHENTICATE } from '@/lib/mcp/bearer'
+import { INVALID_TOKEN, wwwAuthenticate } from '@/lib/mcp/bearer'
+import { resourceMetadataUrl } from '@/lib/mcp/resource-metadata'
+import { SITE_URL } from '@/lib/site'
 import { outcomeOf, recordToolCall, refusedCallResponse, rpcMessageOf, toolCallOf, toolCallRow, type CallOutcome } from '@/lib/mcp/calls'
 import { checkToolCall } from '@/lib/mcp/gate'
 import { serviceContextOf, verifyBearer, type VerifiedCaller } from '@/lib/supabase/token'
@@ -29,6 +31,9 @@ const ALLOWED_ORIGINS = ['filonea.fr', 'localhost', '127.0.0.1', '[::1]']
 const handler = createMcpHandler((perRequest) => buildFiloneaServer(serviceContextOf(perRequest.authInfo)), {
   responseMode: 'json',
 })
+
+// Adresse des métadonnées OAuth (étape O3), donnée dans chaque 401
+const WWW_AUTHENTICATE = wwwAuthenticate(resourceMetadataUrl(SITE_URL))
 
 /** Refus d'un jeton absent ou invalide : le motif seul, jamais la raison */
 function unauthorized(): Response {
