@@ -121,6 +121,11 @@ export type Database = MergeDeep<
             matched_contact: string | null
           }[]
         }
+        // Horloge du compte (00107) : l'instant n'existe que si un jour est donné
+        account_clock: {
+          Args: { p_day?: string | null; p_time?: string | null }
+          Returns: { timezone: string; today: string; at: string | null }[]
+        }
         set_sophie_preferences: { Args: { p_frequency: SophieFrequency; p_digest: boolean; p_email: boolean }; Returns: undefined }
         preview_my_retention: { Args: { p_months: number }; Returns: { companies: number; contacts: number }[] }
         purge_my_inactive_prospects: { Args: Record<string, never>; Returns: number }

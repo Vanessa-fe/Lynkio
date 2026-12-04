@@ -2252,6 +2252,14 @@ export type Database = {
       }
     }
     Functions: {
+      account_clock: {
+        Args: { p_day?: string; p_time?: string }
+        Returns: {
+          at: string
+          timezone: string
+          today: string
+        }[]
+      }
       account_plan: { Args: { p_user_id: string }; Returns: string }
       advance_linkedin_sequence: {
         Args: { p_sequence_id: string; p_step: string }

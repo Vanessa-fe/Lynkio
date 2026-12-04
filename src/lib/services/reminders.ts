@@ -1,13 +1,15 @@
 import type { z } from 'zod'
-import { createReminderSchema, updateReminderSchema } from '@/lib/validations/reminder'
+import { createReminderSchema, followUpByDaySchema, updateReminderSchema } from '@/lib/validations/reminder'
 import type { Database } from '@/types/database'
 import {
   OPEN_REMINDER_COLUMNS,
   toOpenReminders,
   type OpenReminder,
 } from '../../../supabase/functions/_shared/open-reminders'
+import { FOLLOW_UP_TIME, readAccountClock } from './clock'
 import { ownsCompany } from './companies'
-import { fail, ok, validate, type ReadContext, type Result, type ServiceContext } from './types'
+import { findDuplicateFollowUp, followUpDayError, INVALID_DAY, isCalendarDay } from './write-rules'
+import { fail, ok, PROSPECT_NOT_FOUND, validate, type ReadContext, type Result, type ServiceContext } from './types'
 
 // Relances : lecture des relances à faire, création, report, clôture, suppression. Appelé par les écrans
 // (src/lib/queries/reminders.ts, src/lib/actions/reminders.ts), par Sophie après confirmation, et par le serveur
@@ -27,8 +29,12 @@ const COMPANY_NOT_FOUND = 'Entreprise non trouvée'
 const companies = (...ids: (string | null | undefined)[]) => [...new Set(ids.filter((id): id is string => !!id))]
 
 export type OpenRemindersFilter = {
+  // Une relance précise (relue après sa création)
+  reminderId?: string
   // Relances d'une fiche
   companyId?: string
+  // Relances d'un jour (AAAA-MM-JJ, dans le fuseau du compte)
+  dueOn?: string
   // Du jour ou en retard (accueil)
   dueOnly?: boolean
   // Jusqu'à dans N jours, retards compris (0 : du jour et en retard)
@@ -52,7 +58,9 @@ export async function readOpenReminders(
     .select(OPEN_REMINDER_COLUMNS)
     .eq('user_id', userId)
     .order('due_at', { ascending: true })
+  if (filter.reminderId) query = query.eq('id', filter.reminderId)
   if (filter.companyId) query = query.eq('company_id', filter.companyId)
+  if (filter.dueOn) query = query.eq('due_on', filter.dueOn)
   if (filter.dueOnly) query = query.eq('is_due', true)
   if (filter.withinDays !== undefined) query = query.lte('days_until', filter.withinDays)
   if (filter.withCompanyOnly) query = query.filter('company_id', 'not.is', null)
@@ -92,6 +100,40 @@ export async function createReminder(ctx: ServiceContext, input: CreateReminderD
     return fail('failed', 'Erreur lors de la création de la relance')
   }
   return ok({ reminderId: data.id, companyIds: companies(companyId) })
+}
+
+export type FollowUpByDayData = z.input<typeof followUpByDaySchema>
+
+/** Relance programmée (ou déjà là), et les fiches dont la page l'affiche */
+export type ScheduledFollowUp = ReminderChange & { alreadyExisted: boolean }
+
+/**
+ * Relance programmée pour un jour (serveur MCP), à 9 h dans le fuseau du compte (horloge de la base). Jour
+ * permis : d'aujourd'hui à dans un an. Une relance identique (même fiche ou aucune, même jour, même titre) n'est
+ * pas créée une seconde fois : elle est renvoyée.
+ */
+export async function scheduleFollowUp(ctx: ServiceContext, input: FollowUpByDayData): Promise<Result<ScheduledFollowUp>> {
+  const valid = validate(followUpByDaySchema, input)
+  if (!valid.ok) return valid
+  const { companyId, title, day, priority } = valid.data
+  // Avant l'horloge : la base refuserait un jour qui n'existe pas (« 2027-02-30 ») par une erreur
+  if (!isCalendarDay(day)) return fail('invalid', INVALID_DAY)
+
+  const clock = await readAccountClock(ctx, day, FOLLOW_UP_TIME)
+  if (!clock.ok) return clock
+  const dayError = followUpDayError(day, clock.data)
+  if (dayError) return fail('invalid', dayError)
+  if (companyId && !(await ownsCompany(ctx, companyId))) return fail('not_found', PROSPECT_NOT_FOUND)
+
+  const sameDay = await readOpenReminders(ctx, { dueOn: day })
+  if (!sameDay.ok) return sameDay
+  const existingId = findDuplicateFollowUp(sameDay.data, { companyId: companyId ?? null, day, title })
+  if (existingId) return ok({ reminderId: existingId, companyIds: companies(companyId), alreadyExisted: true })
+
+  if (!clock.data.at) return fail('failed', 'Impossible de lire la date du jour')
+  const created = await createReminder(ctx, { companyId: companyId ?? null, title, dueAt: clock.data.at, priority })
+  if (!created.ok) return created
+  return ok({ ...created.data, alreadyExisted: false })
 }
 
 export async function updateReminder(

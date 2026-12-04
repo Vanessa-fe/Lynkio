@@ -15,9 +15,12 @@ const MCP_PATHS = [
   'src/lib/mcp',
   'src/lib/supabase/token.ts',
   'src/lib/services/account.ts',
+  'src/lib/services/clock.ts',
+  'src/lib/services/interactions.ts',
   'src/lib/services/prospect-reads.ts',
   'src/lib/services/prospect-read-rows.ts',
   'src/lib/services/reminders.ts',
+  'src/lib/services/write-rules.ts',
   'scripts/jeton-test.mjs',
 ]
 

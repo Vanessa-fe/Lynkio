@@ -34,6 +34,14 @@ const baseReminderSchema = z.object({
 
 export const createReminderSchema = baseReminderSchema
 
+/** Relance programmée pour un jour (serveur MCP) : l'heure est celle du compte, décidée par le service */
+export const followUpByDaySchema = z.object({
+  companyId: z.string().uuid('La fiche n’est pas valide').optional().nullable(),
+  title: baseReminderSchema.shape.title,
+  day: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date invalide : une date au format AAAA-MM-JJ est attendue'),
+  priority: z.enum(reminderPriorities).default('medium'),
+})
+
 export const updateReminderSchema = baseReminderSchema.partial()
 
 export type CreateReminderInput = z.infer<typeof createReminderSchema>

@@ -32,6 +32,12 @@ export function manualOrigin(via: Channel): 'manual' | 'mcp' {
   return via === 'mcp' ? 'mcp' : 'manual'
 }
 
+/**
+ * Fiche demandée par son identifiant (serveur MCP) : même message pour une fiche inconnue et pour celle d'un
+ * autre compte (la RLS ne montre ni l'une ni l'autre)
+ */
+export const PROSPECT_NOT_FOUND = 'Fiche introuvable'
+
 /** Ce dont a besoin une lecture : le client et l'utilisatrice, pas la porte d'entrée */
 export type ReadContext = Pick<ServiceContext, 'supabase' | 'userId'>
 

@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { SITE_URL } from '@/lib/site'
 import { reminderPriorities } from '@/lib/validations/reminder'
 import { STAGE_KINDS } from '@/lib/services/prospect-read-rows'
+import type { ProspectSummary } from '@/lib/services/prospect-reads'
 import { dueDayPhrase, type OpenReminder } from '../../../supabase/functions/_shared/open-reminders'
 
 // Mise en forme des réponses des outils MCP : la même pour tous les outils.
@@ -13,7 +14,26 @@ import { dueDayPhrase, type OpenReminder } from '../../../supabase/functions/_sh
 /** Outils qui ne font que lire, et seulement dans Filonea */
 export const READ_ONLY: ToolAnnotations = { readOnlyHint: true, openWorldHint: false }
 
+/**
+ * Outils qui écrivent dans Filonea : ils ajoutent, n'écrasent ni ne suppriment rien. idempotentHint : un second
+ * appel identique ne crée rien de plus (doublon reconnu et renvoyé).
+ */
+export function writes(idempotent: boolean): ToolAnnotations {
+  return { readOnlyHint: false, destructiveHint: false, idempotentHint: idempotent, openWorldHint: false }
+}
+
 export const READ_FAILED = 'Lecture impossible pour le moment'
+export const WRITE_FAILED = 'Enregistrement impossible pour le moment'
+
+/** Longueur maximale des textes reçus d'un assistant (décision du 4/12) */
+export const MCP_TEXT_LIMITS = { title: 200, subject: 300, content: 5000 } as const
+
+/** Jour reçu d'un assistant : la date seule, dans le fuseau du compte */
+export const dayInput = (what: string) =>
+  z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date attendue au format AAAA-MM-JJ')
+    .describe(`${what} (AAAA-MM-JJ, dans le fuseau du compte ; whoami donne la date du jour)`)
 
 export function toolResult<T extends Record<string, unknown>>(data: T): CallToolResult {
   return { content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data }
@@ -51,6 +71,20 @@ export const stageSchema = z
   .object({ name: z.string(), kind: z.enum(STAGE_KINDS) })
   .nullable()
   .describe('Étape de la démarche : son nom, et sa nature : open (en cours), won (signée), lost (non concrétisée), excluded (hors cible)')
+
+/** Fiche après une écriture : son étape a pu avancer, elle a pu entrer en démarche (triggers de la base) */
+export const prospectSummarySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  stage: stageSchema,
+  engagedAt: z.string().nullable().describe('En démarche depuis (instant ISO 8601, en UTC) ; null : pas encore en démarche'),
+  lastInteractionAt: z.string().nullable().describe('Dernier échange (instant ISO 8601, en UTC)'),
+  url: urlSchema,
+})
+
+export function toProspectSummary(summary: ProspectSummary): z.infer<typeof prospectSummarySchema> {
+  return { ...summary, url: prospectUrl(summary.id) }
+}
 
 export const followUpSchema = z.object({
   id: z.string(),
