@@ -1,6 +1,6 @@
 # Avancement : serveur MCP de Filonea
 
-Point au **4 décembre 2026, vers 23 h 50 (heure de Paris)**. Ce document dit où on en est, quelles décisions ont été
+Point au **5 décembre 2026, vers 0 h 10 (heure de Paris)**. Ce document dit où on en est, quelles décisions ont été
 prises et ce qui vient ensuite. Le détail de chaque étape (cas de test, migrations, résultats) est dans
 [mcp-plan.md](mcp-plan.md) ; l'avancement général du produit dans [avancement.md](avancement.md).
 
@@ -13,9 +13,9 @@ Exemple : « ajoute cette mission dans Filonea et programme une relance jeudi »
 
 Le serveur MCP est **en ligne** sur `https://filonea.fr/api/mcp` (version 0.4.0, PR #228, mise en ligne le 4/12 à
 12 h 31). Il ne s'ouvre pas encore aux utilisatrices. La protection des données des prompts (O0) et le durcissement
-des jetons OAuth (O1) sont en ligne ; la page de consentement et « Assistants connectés » (O2) sont en ligne ; les métadonnées (O3) sont en ligne ; il manque l'activation du
-serveur OAuth de Supabase (O4) et le test dans Claude (O5). Aujourd'hui, on l'appelle avec un jeton de session
-(`scripts/jeton-test.mjs`).
+des jetons OAuth (O1) sont en ligne ; la page de consentement et « Assistants connectés » (O2) sont en ligne ; les métadonnées (O3) sont en ligne ; le serveur OAuth de Supabase est activé
+(O4) et **Claude s'y connecte par OAuth** (O5, réussi le 5/12 vers 0 h). Le jeton de session
+(`scripts/jeton-test.mjs`) reste utile pour les tests.
 
 ### Ce qui est fait (2 au 4 décembre)
 
@@ -119,11 +119,27 @@ Chaque étape a été testée en vrai (en local puis en production) ; migrations
 
 ## Prochaine étape
 
-**O4 : réglages Supabase, par Vanessa** (O3 en ligne le 4/12) : OAuth Server, Authorization Path
-`/oauth/consent`, DCR ; puis vérifier la fiche OAuth à la racine de `supabase.co`. Ensuite O5 (test dans Claude ;
-c'est là qu'on vérifiera en production le parcours de consentement et le refus d'un vrai jeton OAuth).
+À décider avec Vanessa. Pistes notées : vérifier en production qu'un vrai jeton OAuth est refusé hors du MCP
+(base, fonctions Edge, cookie de l'app ; reste d'O1) ; regarder le contenu d'un vrai jeton OAuth (audience,
+`resource`) ; ouvrir le serveur aux utilisatrices (page d'aide « Connecter Claude ») ; la dette listée plus haut.
 
 ## Détail des étapes du 4/12
+
+**O4 et O5, serveur OAuth activé et test dans Claude : réussis le 4/12 au soir**
+- O4 (Vanessa, tableau de bord Supabase, 4/12 vers 23 h 55) : OAuth Server activé, Authorization Path
+  `/oauth/consent`, Site URL `https://filonea.fr`, enregistrement dynamique (DCR) activé après lecture de
+  l'avertissement de Supabase (risques couverts par O1 et O2 : site de retour en gras sur la page, jeton limité aux
+  outils MCP, déconnexion immédiate). Fiche OAuth en ligne à la racine
+  (`/.well-known/oauth-authorization-server/auth/v1`) : `issuer` identique à celui publié par filonea.fr,
+  `registration_endpoint` présent, PKCE `S256`, portées `openid profile email phone offline_access`.
+- O5 (Vanessa, claude.ai, 5/12 vers 0 h) : « Ajouter un connecteur personnalisé » avec `https://filonea.fr/api/mcp` :
+  OAuth détecté, enregistrement automatique (DCR), nom « Filonea » lu dans le document O3. Page de consentement :
+  « Claude demande l'accès », compte affiché, retour vers **claude.ai**, listes « Il pourra / ne pourra pas ».
+  « Autoriser » puis, dans Claude : `whoami` (prénom, activité, fuseau Europe/Paris, date du 5/12 juste après
+  minuit) et `list_follow_ups_due` (aucune relance) répondent. Claude apparaît dans « Paramètres > Assistants
+  connectés ». Test fait sur le compte de Vanessa, pas sur le Compte Test.
+- Pas encore vérifié en production : le refus d'un vrai jeton OAuth hors du MCP (base, fonctions Edge, cookie),
+  prouvé seulement en local (O1) ; le contenu du jeton (audience `authenticated`, pas de `resource` connu).
 
 **O3, métadonnées OAuth du serveur MCP (PR #245) : en ligne le 4/12**
 - Fait : `/.well-known/oauth-protected-resource/api/mcp` (RFC 9728 : `resource`, `authorization_servers` = Supabase

@@ -704,8 +704,9 @@ ligne. Une seule PR pour O1.
       un jeton reste valable jusqu'à son expiration (≈ 1 h), même après déconnexion ou révocation (vérification de
       signature sans appel réseau, étape 7)
 - [x] O3 (en ligne le 4/12, PR #245) Métadonnées RFC 9728 pour `https://filonea.fr/api/mcp`, plan détaillé ci-dessous
-- [ ] O4 Réglages Supabase (Vanessa) : OAuth Server, Authorization Path `/oauth/consent`, DCR
-- [ ] O5 Test dans Claude avec le Compte Test, après mise en ligne
+- [x] O4 (fait le 4/12) Réglages Supabase (Vanessa) : OAuth Server, Authorization Path `/oauth/consent`, DCR
+- [x] O5 (réussi le 5/12, détail dans progress.md) Test dans Claude, après mise en ligne. Reste : refus d'un vrai
+      jeton OAuth hors du MCP vérifié en production
 
 ### O2 — Plan détaillé (validé le 4/12, avec 00112 et « Déconnexion » en portée `local`)
 
