@@ -69,10 +69,12 @@ async function handle(request: Request): Promise<Response> {
     return Response.json(refusedCallResponse(call.id, gate), { headers: { 'Cache-Control': 'no-store' } })
   }
 
+  // La réponse est lue une seule fois, en entier (un seul message, sans état), puis renvoyée telle quelle. Pas de
+  // copie du flux (response.clone) : sous 40 appels simultanés, 4 réponses étaient arrivées vides (test E18 du 4/12)
   const response = await handler.fetch(request, { authInfo: caller.authInfo, parsedBody: body })
-  const outcome = outcomeOf(rpcMessageOf(await response.clone().text(), response.headers.get('content-type')))
-  await logCall(caller, call.tool, outcome, startedAt)
-  return response
+  const text = await response.text()
+  await logCall(caller, call.tool, outcomeOf(rpcMessageOf(text, response.headers.get('content-type'))), startedAt)
+  return new Response(text, { status: response.status, statusText: response.statusText, headers: response.headers })
 }
 
 export const POST = handle
