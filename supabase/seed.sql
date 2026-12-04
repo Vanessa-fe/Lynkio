@@ -1,48 +1,46 @@
--- =======================
--- SEED DATA FOR DEMO
--- Ce fichier contient des données de démonstration
--- À utiliser uniquement en développement local
--- =======================
+-- =====================================================================
+-- Base LOCALE seulement (supabase start / supabase db reset) : jamais appliqué à la production
+-- (`supabase db push` n'exécute pas ce fichier ; ne jamais lancer `supabase db reset --linked`).
+-- =====================================================================
+--
+-- Exécuté automatiquement après les migrations, à chaque remise à zéro de la base locale (tests d'intégration,
+-- `npm run test:integration`). Rôle : couper tout lien avec la production. Trois migrations programment des
+-- appels réseau vers les fonctions de la production (00013, 00062, 00102 : recherche planifiée, e-mails de Sophie) :
+-- en local, ces tâches sont retirées et call_scheduled_function ne fait plus rien. Les purges nocturnes, qui ne
+-- quittent pas la base, sont gardées.
+--
+-- Les comptes et données de test ne sont pas créés ici : scripts/integration/prepare.mjs les crée par l'API de la
+-- base locale (inscription), comme le ferait l'app.
 
--- Note: Ce seed ne peut être exécuté qu'après avoir créé un utilisateur via l'interface Supabase
--- Remplacer 'YOUR_USER_ID' par l'UUID de l'utilisateur créé
+-- 1. Tâches planifiées qui appellent une fonction : retirées
+SELECT cron.unschedule(jobid) FROM cron.job WHERE command ~* '(call_scheduled_function|net\.http_)';
 
--- Exemple de seed (à adapter avec un vrai user_id):
---
--- DO $$
--- DECLARE
---   demo_user_id UUID := 'YOUR_USER_ID';
---   status_nouveau UUID;
---   status_client UUID;
---   source_recom UUID;
---   contact_1 UUID;
---   contact_2 UUID;
--- BEGIN
---   -- Initialiser les données par défaut
---   PERFORM initialize_user_defaults(demo_user_id);
---
---   -- Récupérer les IDs des statuts
---   SELECT id INTO status_nouveau FROM contact_statuses WHERE user_id = demo_user_id AND name = 'Nouveau';
---   SELECT id INTO status_client FROM contact_statuses WHERE user_id = demo_user_id AND name = 'Client';
---   SELECT id INTO source_recom FROM contact_sources WHERE user_id = demo_user_id AND name = 'Recommandation';
---
---   -- Créer des contacts de démonstration
---   INSERT INTO contacts (id, user_id, first_name, last_name, phone, email, city, source_id, status_id, notes)
---   VALUES
---     (uuid_generate_v4(), demo_user_id, 'Sophie', 'Martin', '+33612345678', 'sophie.martin@example.com', 'Paris', source_recom, status_nouveau, 'Contact via Instagram'),
---     (uuid_generate_v4(), demo_user_id, 'Lucas', 'Dubois', '+33698765432', 'lucas.dubois@example.com', 'Lyon', source_recom, status_client, 'Client régulier')
---   RETURNING id INTO contact_1;
---
---   -- Créer des interactions
---   INSERT INTO interactions (user_id, contact_id, type, channel, occurred_at, content)
---   VALUES
---     (demo_user_id, contact_1, 'message', 'whatsapp', NOW() - INTERVAL '2 days', 'Bonjour, je souhaite des informations'),
---     (demo_user_id, contact_1, 'call_outgoing', 'phone', NOW() - INTERVAL '1 day', 'Rappel suite au message', 300);
---
--- END $$;
+-- 2. call_scheduled_function : mêmes contrôles d'entrée, mais aucun appel ; rend NULL au lieu d'un numéro de requête
+CREATE OR REPLACE FUNCTION public.call_scheduled_function(p_function text, p_body jsonb, p_timeout_ms integer)
+RETURNS bigint
+LANGUAGE plpgsql
+SET search_path = ''
+AS $$
+BEGIN
+  IF p_function IS NULL OR p_function NOT IN ('prospection-run', 'sophie-email') THEN
+    RAISE EXCEPTION 'Fonction planifiée inconnue : %', p_function USING ERRCODE = '22023';
+  END IF;
+  RAISE NOTICE 'Base locale : appel de % neutralisé (aucune requête vers la production)', p_function;
+  RETURN NULL;
+END;
+$$;
 
--- Instructions d'utilisation:
--- 1. Créer un compte utilisateur via Supabase Auth
--- 2. Récupérer son UUID
--- 3. Remplacer 'YOUR_USER_ID' dans ce fichier
--- 4. Exécuter ce script dans l'éditeur SQL de Supabase
+-- 3. Contrôle : plus aucune tâche réseau, plus aucune adresse de la production dans les fonctions
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM cron.job WHERE command ~* '(call_scheduled_function|net\.http_)') THEN
+    RAISE EXCEPTION 'Base locale : une tâche planifiée appelle encore une fonction';
+  END IF;
+  IF EXISTS (
+    SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+     WHERE n.nspname = 'public' AND p.prokind = 'f' AND pg_get_functiondef(p.oid) LIKE '%kifzcqxasqpcstujihqt%'
+  ) THEN
+    RAISE EXCEPTION 'Base locale : une fonction contient encore l''adresse de la production';
+  END IF;
+END;
+$$;
