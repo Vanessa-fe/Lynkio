@@ -13,7 +13,7 @@ Exemple : « ajoute cette mission dans Filonea et programme une relance jeudi »
 
 Le serveur MCP est **en ligne** sur `https://filonea.fr/api/mcp` (version 0.4.0, PR #228, mise en ligne le 4/12 à
 12 h 31). Il ne s'ouvre pas encore aux utilisatrices. La protection des données des prompts (O0) et le durcissement
-des jetons OAuth (O1) sont en ligne ; la page de consentement (O2) est prête (PR à valider, 00112 à appliquer) ; il
+des jetons OAuth (O1) sont en ligne ; la page de consentement (O2) est prête (00112 appliquée, code Next à mettre en ligne, PR #243) ; il
 manque les métadonnées (O3), l'activation du
 serveur OAuth de Supabase (O4) et le test dans Claude (O5). Aujourd'hui, on l'appelle avec un jeton de session
 (`scripts/jeton-test.mjs`).
@@ -36,7 +36,7 @@ serveur OAuth de Supabase (O4) et le test dans Claude (O5). Aujourd'hui, on l'ap
 | O0 | Données des prompts neutralisées (`_shared/prompt-data.ts`) dans `sophie-chat`, `draft-message`, `company-deep-dive`, `linkedin-posts` | #234 |
 | O1 | Jetons OAuth limités à ce que fait le MCP : base (00111), 12 fonctions Edge, app Next ; tests avec un vrai jeton OAuth local | #236, #238 |
 | — | Syntaxe des fonctions Edge vérifiée par `npm run check` | #241 |
-| O2 | Page `/oauth/consent`, « Paramètres > Assistants connectés », déconnexion immédiate (00112), « Déconnexion » de l'app limitée à l'appareil | PR en cours |
+| O2 | Page `/oauth/consent`, « Paramètres > Assistants connectés », déconnexion immédiate (00112, appliquée le 4/12), « Déconnexion » de l'app limitée à l'appareil | #243 |
 
 Chaque étape a été testée en vrai (en local puis en production) ; migrations 00098 à 00111 appliquées avec feu vert.
 
@@ -120,7 +120,8 @@ Chaque étape a été testée en vrai (en local puis en production) ; migrations
 
 ## Prochaine étape
 
-**Mettre O2 en ligne** (ordre : 00112 avec le feu vert de Vanessa, puis le code Next par Vanessa). Rien ne change
+**Mettre O2 en ligne** : 00112 **appliquée en production le 4/12** (feu vert de Vanessa) ; reste le code Next
+(fusion de la PR #243, puis mise en ligne par Vanessa). Rien ne change
 pour les utilisatrices avant O4, sauf « Déconnexion » qui ne ferme plus que l'appareil en cours.
 - Ensuite : O3 (métadonnées RFC 9728 pour `/api/mcp`), O4 (réglages Supabase, par Vanessa), O5 (test dans Claude ;
   c'est là qu'on vérifiera en production le refus d'un vrai jeton OAuth et le parcours de consentement).
@@ -144,6 +145,10 @@ pour les utilisatrices avant O4, sauf « Déconnexion » qui ne ferme plus que l
   le test échoue bien (200 au lieu de 401). Parcours fait dans le navigateur sur la base locale : connexion qui garde
   la demande, page, « Autoriser » (retour avec code et state), liste (heure de Paris), « Déconnecter », puis
   « Déconnexion » de l'app sans couper un autre assistant.
+- 00112 appliquée en production le 4/12 vers 23 h 30 (22 h 30 UTC), feu vert de Vanessa : la fonction en ligne
+  était identique à 00110 avant (même empreinte), elle est identique à la base locale testée après ; droits
+  inchangés ; test `mcp_session_active.sql` réussi en ligne (transaction annulée, aucune trace) ; le serveur MCP en
+  ligne (ancien code) répond toujours (`whoami` 200 avec le Compte Test).
 - Pas testable en production avant O4 (serveur OAuth coupé) : la page dit « Demande plus valable » et la liste est
   vide (non vérifié en local, le serveur OAuth local est toujours actif).
 - Vu en testant (défaut déjà présent, pas corrigé) : le formulaire de connexion, envoyé avant le chargement du
