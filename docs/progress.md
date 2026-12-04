@@ -13,8 +13,7 @@ Exemple : « ajoute cette mission dans Filonea et programme une relance jeudi »
 
 Le serveur MCP est **en ligne** sur `https://filonea.fr/api/mcp` (version 0.4.0, PR #228, mise en ligne le 4/12 à
 12 h 31). Il ne s'ouvre pas encore aux utilisatrices. La protection des données des prompts (O0) et le durcissement
-des jetons OAuth (O1) sont en ligne ; la page de consentement et « Assistants connectés » (O2) sont en ligne ; les métadonnées (O3) sont fusionnées (à mettre en
-ligne) ; il manque l'activation du
+des jetons OAuth (O1) sont en ligne ; la page de consentement et « Assistants connectés » (O2) sont en ligne ; les métadonnées (O3) sont en ligne ; il manque l'activation du
 serveur OAuth de Supabase (O4) et le test dans Claude (O5). Aujourd'hui, on l'appelle avec un jeton de session
 (`scripts/jeton-test.mjs`).
 
@@ -120,15 +119,13 @@ Chaque étape a été testée en vrai (en local puis en production) ; migrations
 
 ## Prochaine étape
 
-**O3 : métadonnées RFC 9728** (PR #245 fusionnée le 4/12, pas de migration ni de fonction Edge) : mettre en ligne
-(Vanessa), puis vérifier en ligne le document et le 401.
-Ensuite O4 (réglages
-Supabase, par Vanessa : OAuth Server, Authorization Path `/oauth/consent`, DCR), puis O5 (test dans Claude ; c'est là
-qu'on vérifiera en production le parcours de consentement et le refus d'un vrai jeton OAuth).
+**O4 : réglages Supabase, par Vanessa** (O3 en ligne le 4/12) : OAuth Server, Authorization Path
+`/oauth/consent`, DCR ; puis vérifier la fiche OAuth à la racine de `supabase.co`. Ensuite O5 (test dans Claude ;
+c'est là qu'on vérifiera en production le parcours de consentement et le refus d'un vrai jeton OAuth).
 
 ## Détail des étapes du 4/12
 
-**O3, métadonnées OAuth du serveur MCP (PR #245, fusionnée le 4/12)**
+**O3, métadonnées OAuth du serveur MCP (PR #245) : en ligne le 4/12**
 - Fait : `/.well-known/oauth-protected-resource/api/mcp` (RFC 9728 : `resource`, `authorization_servers` = Supabase
   `/auth/v1`, `bearer_methods_supported`, CORS ouvert, cache 1 h) ; le 401 de `/api/mcp` donne son adresse
   (`resource_metadata`). Logique pure dans `src/lib/mcp/resource-metadata.ts`.
@@ -142,6 +139,9 @@ qu'on vérifiera en production le parcours de consentement et le refus d'un vrai
   `npm run test:integration` OK (Mac, 4/12 à 23 h 43) avec `metadata-checks.mjs`. En local, la fiche OAuth de
   Supabase n'est pas servie à la racine (limite de Kong) mais à `/auth/v1/.well-known/openid-configuration`, que la
   spec fait aussi essayer ; `issuer` identique à celui publié.
+- En ligne le 4/12 vers 23 h 45 (22 h 45 UTC), vérifié par Vanessa avec `curl` : le document renvoie
+  `resource` = `https://filonea.fr/api/mcp` et `authorization_servers` = Supabase `/auth/v1` ; le 401 de `/api/mcp`
+  porte `resource_metadata`. Reste à vérifier après O4 : la fiche OAuth à la racine de `supabase.co`.
 
 **O2, consentement et assistants connectés (PR #243) : en ligne le 4/12**
 - Fait : page `/oauth/consent` (nom de l'assistant, site de retour en gras, compte, ce qu'il pourra / ne pourra
