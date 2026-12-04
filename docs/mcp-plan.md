@@ -694,6 +694,9 @@ permet pas : jeton signé avec la clé locale et `client_id` ajouté, en le disa
 - Les fonctions Edge vérifient la demande avant le jeton : la garde s'applique dès que la demande est valide.
 - `npm run check` 276/276, typecheck et lint OK ; Compte Test toujours connecté dans l'aperçu.
 
+**En ligne.** 00111 appliquée en production le 4/12 (feu vert de Vanessa) ; test SQL réussi en ligne, transaction
+annulée. Restent le code Next et les 12 fonctions Edge.
+
 **Ordre de mise en ligne.** Aucun jeton OAuth n'existe tant qu'O4 n'est pas fait, donc pas de risque pendant la
 mise en ligne : 00111 (ton OK), code Next (toi), 12 fonctions Edge (ton OK). O4 seulement quand les trois sont en
 ligne. Une seule PR pour O1.

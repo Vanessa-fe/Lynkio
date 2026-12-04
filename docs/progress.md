@@ -119,7 +119,10 @@ appliquées avec feu vert.
 - Tests : `npm run test:integration` avec un vrai jeton OAuth du serveur OAuth local (activé dans
   `supabase/config.toml`, local seulement), test SQL `oauth_hardening.sql`, `npm run check` 276/276. Sans la garde,
   `delete-account` supprimait le compte avec un jeton OAuth (vu en local).
-- Mise en ligne (ton OK à chaque fois) : 1) 00111 ; 2) code Next ; 3) redéploiement des 12 fonctions Edge.
+- 00111 **appliquée en production le 4/12** (feu vert de Vanessa) : empreintes des 64 règles et des fonctions
+  identiques à la base locale testée ; `oauth_hardening.sql` réussi en ligne (transaction annulée, aucune trace) ;
+  l'app en ligne fonctionne pour le Compte Test (fiches, compteurs).
+- Reste à mettre en ligne (ton OK à chaque fois) : 2) code Next (toi) ; 3) redéploiement des 12 fonctions Edge.
   Aucun jeton OAuth n'existe avant O4, donc l'ordre est sans risque.
 - Ensuite : O2 (page `/oauth/consent` et « Assistants connectés »).
 
