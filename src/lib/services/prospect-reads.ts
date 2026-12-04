@@ -8,17 +8,17 @@ import {
   toProspectMatches,
   type ProspectDetail,
   type ProspectMatch,
+  type ProspectStage,
 } from './prospect-read-rows'
-import { fail, ok, type ReadContext, type Result } from './types'
+import { fail, ok, PROSPECT_NOT_FOUND, type ReadContext, type Result } from './types'
 import type { PipelineStageKind } from '@/types/models'
 
 // Lectures d'une fiche, avec les droits de l'utilisatrice (RLS) : la recherche (fonction SQL search_prospects,
-// même règle que les doublons) et la fiche complète. Utilisées par le serveur MCP (search_prospects,
-// get_prospect). Les lignes sont vérifiées et converties dans prospect-read-rows.ts.
+// même règle que les doublons), la fiche complète et son résumé (après une écriture). Utilisées par le serveur
+// MCP (search_prospects, get_prospect, log_interaction). Les lignes sont vérifiées et converties dans
+// prospect-read-rows.ts.
 
 const READ_FAILED = 'Lecture impossible pour le moment'
-// Même message pour une fiche inconnue et pour la fiche d'un autre compte (la RLS ne montre ni l'une ni l'autre)
-export const PROSPECT_NOT_FOUND = 'Fiche introuvable'
 
 export type SearchProspectsInput = {
   // Nom, site, SIREN ou numéro BCE, nom ou e-mail d'une personne ; vide : la liste
@@ -44,6 +44,36 @@ export async function searchProspects(
     return fail('failed', READ_FAILED)
   }
   return ok(toProspectMatches(data))
+}
+
+export type ProspectSummary = {
+  id: string
+  name: string
+  stage: ProspectStage | null
+  engagedAt: string | null
+  lastInteractionAt: string | null
+}
+
+/** Nom, étape, démarche et dernier échange d'une fiche : ce qu'une écriture a pu changer (triggers de la base) */
+export async function readProspectSummary({ supabase, userId }: ReadContext, companyId: string): Promise<Result<ProspectSummary>> {
+  const { data, error } = await supabase
+    .from('companies')
+    .select('id, name, engaged_at, last_interaction_at, stage:pipeline_stages(name, kind)')
+    .eq('id', companyId)
+    .eq('user_id', userId)
+    .maybeSingle()
+  if (error) {
+    console.error('Read prospect summary error:', error)
+    return fail('failed', READ_FAILED)
+  }
+  if (!data) return fail('not_found', PROSPECT_NOT_FOUND)
+  return ok({
+    id: data.id,
+    name: data.name,
+    stage: data.stage ? { name: data.stage.name, kind: data.stage.kind } : null,
+    engagedAt: data.engaged_at,
+    lastInteractionAt: data.last_interaction_at,
+  })
 }
 
 /** Une fiche : l'entreprise et son étape, ses personnes, ses derniers échanges, ses relances à faire */

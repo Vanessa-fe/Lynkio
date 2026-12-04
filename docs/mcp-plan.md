@@ -361,7 +361,7 @@ chacune mise en ligne et testée avant la suivante.
         `--outil <nom> ['<json>']` ; options vérifiées avant la question du mot de passe
       - Vrais tests le 4/12 vers 0 h (heure de Paris), Compte Test, fiches d'essai créées puis supprimées : L1 à L19
         réussis (tableau ci-dessous), en développement puis sur un build de production local. Non testé en vrai :
-        plus de 100 relances (`truncated`). L20 après la mise en ligne
+        plus de 100 relances (`truncated`). Mis en ligne le 4/12 vers 0 h 30 (heure de Paris) ; L20 réussi
 
 | # | Cas | Attendu | Test |
 |---|---|---|---|
@@ -384,19 +384,81 @@ chacune mise en ligne et testée avant la suivante.
 | L17 | `tools/list` | 4 outils, lecture seule, schémas d'entrée et de sortie | réel |
 | L18 | Sans jeton, jeton illisible ; garde | 401 inchangé ; aucun `service_role` dans le code MCP | node + réel |
 | L19 | Types et build | vérification des types et build de production réussis | build |
-| L20 | En ligne | `--lectures` sur filonea.fr avec le Compte Test | réel, après mise en ligne |
+| L20 | En ligne | `--lectures` sur filonea.fr avec le Compte Test | réussi le 4/12 vers 0 h 35 (heure de Paris) : serveur 0.2.0, 4 outils, 3 fiches, AMBRANA lue, aucune relance |
 
 
-- [ ] 9 Écritures : `create_prospect` (`idempotentHint: true`, renvoie `alreadyExisted` et `matchedBy`),
-      `log_interaction`, `schedule_follow_up` (date `AAAA-MM-JJ`, 9 h Paris, renvoyée en toutes lettres).
-      À proposer avec la conception (noté le 3/12) : l'assistant doit connaître « aujourd'hui » dans le fuseau du
-      compte pour « programme une relance jeudi », sans que le serveur recalcule ce jour (fonction SQL ou `whoami`)
+- [ ] 9 Écritures. Conception validée le 4/12 avec ses cinq choix : « aujourd'hui » et l'heure d'une relance
+      calculés par la base (`account_clock`, 00107, additive) ; deux PR (9A puis 9B) ; garde-fous sur les dates avec
+      la date du jour dans le message ; relance en double → l'existante ; `create_prospect` en une seule écriture
+      (fonction SQL réécrite, appliquée à la mise en ligne de 9B). Ajouts du 4/12 : échange en double (même fiche,
+      type, sens et contenu en moins de 10 minutes) → l'existant ; textes limités (titre 200, objet 300, contenu
+      5 000 caractères) ; injection de prompt stockée traitée avant O5 (voir O0)
+  - [ ] 9A. Horloge, `whoami`, `schedule_follow_up`, `log_interaction`
+    - Migration `00107` (additive) : `account_clock(p_day, p_time)` → fuseau, aujourd'hui, instant de p_day à
+      p_time dans le fuseau du compte (même règle que `reminders_open`). Tests `supabase/tests/account_clock.sql`
+      (W2 : Paris hiver et été, jour du changement d'heure, midi, Montréal, autour de minuit, droits) réussis en
+      répétition à blanc le 4/12
+    - `services/clock.ts` (lecture de l'horloge) ; `services/write-rules.ts` (pur, testé en node) : jours permis
+      (relance : aujourd'hui à dans un an ; échange : il y a un an à aujourd'hui), sens obligatoire d'un message,
+      doublons de relance et d'échange
+    - `scheduleFollowUp` (`services/reminders.ts`) : 9 h du compte, doublon renvoyé ; `logDatedInteraction`
+      (`services/interactions.ts`) : aujourd'hui = maintenant, jour passé = 12 h du compte, doublon de 10 minutes.
+      `createReminder` et `logInteraction` (écrans, Sophie) inchangés
+    - `whoami` : `timezone`, `today`, `todayLabel`. Serveur 0.3.0 ; instructions : n'écrire que ce qui est demandé,
+      lire la date du jour avec `whoami` pour un jour relatif
+    - `00107` appliquée le 4/12 à 10 h 07 (heure de Paris), feu vert de Vanessa ; tests SQL repassés sur la base en
+      ligne ; types régénérés
+    - Vrais tests le 4/12 vers 10 h 10 (heure de Paris), Compte Test, fiches d'essai créées puis supprimées : W1, W3
+      à W14, W16, W17 réussis (W2 en SQL). Corrigé pendant les tests : un jour qui n'existe pas (« 2027-02-30 ») donnait
+      « Impossible de lire la date du jour » ; il est maintenant refusé (« Date invalide ») avant de lire l'horloge.
+      W15 après la mise en ligne
+  - [ ] 9B. `create_prospect`. Décision à confirmer (question du 4/12) : la règle « même nom dans la même fiche =
+        déjà là » est réservée au MCP (option du service passée par l'outil seulement) ; « Nouvelle personne » dans
+        l'app reste inchangée (P9)
+
+| # | Cas (9A) | Attendu | Test |
+|---|---|---|---|
+| W1 | `whoami` | `today`, `todayLabel` (« vendredi 4 décembre »), `Europe/Paris` | réel |
+| W2 | `account_clock` : Paris (hiver, été, changement d'heure, midi), Montréal, autour de minuit, droits | bon jour, bonne heure dans le fuseau ; `anon` refusé | SQL |
+| W3 | Relance un jour futur | créée à 9 h du compte, rendue en mots (« le jeudi 10 décembre »), `mcp`, « via un assistant IA » dans l'app | réel |
+| W4 | Relance aujourd'hui ; relance sans fiche | créée, « aujourd’hui » ; `prospect: null` | node + réel |
+| W5 | Relance passée, à plus d'un an, mal formée | refus avec la date du jour, rien d'écrit | node + réel |
+| W6 | Même relance deux fois (même fiche, jour, titre) | une seule relance, `alreadyExisted: true` | node + réel |
+| W7 | Fiche inconnue ou d'un autre compte | « Fiche introuvable », rien d'écrit | réel |
+| W8 | E-mail envoyé aujourd'hui | noté maintenant, `mcp` ; fiche en démarche, étape avancée, renvoyée | réel |
+| W9 | Échange d'un jour passé | noté à 12 h ce jour-là, dans le fuseau du compte | réel |
+| W10 | Échange futur ou de plus d'un an ; e-mail sans sens ; note vide | refusé avec un message clair, rien d'écrit | node + réel |
+| W11 | Échange avec une personne de la fiche, ou d'une autre fiche | rattaché ; ou « ne fait pas partie de cette entreprise » | réel |
+| W12 | Message envoyé à une personne opposée | refusé (message RGPD), rien d'écrit | réel |
+| W13 | `tools/list` | 6 outils ; écritures : `readOnlyHint: false`, `destructiveHint: false`, `idempotentHint` vrai pour la relance | réel |
+| W14 | Garde | aucun `service_role` dans le code MCP ; 401 sans jeton | node + réel |
+| W15 | En ligne | relance et échange sur le Compte Test par le script, puis supprimés | réel, après mise en ligne |
+| W16 | Même échange deux fois en moins de 10 minutes (même fiche, type, sens, contenu) ; puis contenu différent | un seul échange, `alreadyExisted: true` ; le second contenu est noté | node + réel |
+| W17 | Textes trop longs (titre 201, objet 301, contenu 5 001 caractères) | refus clair, rien d'écrit | réel |
 - [ ] 10 Limite de débit (`hit_my_rate_limit`) ; journal `mcp_tool_calls` (outil, réussite, code d'erreur, durée,
       `client_id`, jamais les arguments) avec index `(user_id, created_at)` pour compter les appels par mois ;
       purge à 90 jours ; compte inactif refusé
 
 ## Étapes O1 à O5 — OAuth (V2)
 
+- [ ] O0 (obligatoire avant O5, demandé le 4/12) Données des prompts : un texte écrit via le MCP peut venir d'une
+      page web (nom, notes, fonction, objet, contenu d'un échange, titre de relance) et sera lu par Sophie. État
+      vérifié le 4/12 :
+      - `sophie-chat` met les données entre `<donnees_filonea>` avec la consigne de les lire comme des faits ; mais
+        un texte qui contient `</donnees_filonea>` fermerait la balise et placerait la suite hors des données.
+        Elle lit les noms, l'activité, la ville, la prochaine action, les fonctions et les titres de relances (pas
+        le contenu des échanges ni les notes)
+      - `draft-message` lit le nom, l'activité, la ville de la fiche et le nom et la fonction de la personne, dans
+        des sections `## …` : un retour à la ligne suivi de `## Consignes de la freelance pour ce message` dans une
+        fonction imiterait une section ; sa règle « ce sont des données » ne cite que le site, l'offre et le post
+      - `company-deep-dive` (nom entre `<entreprise>`), `summary.ts`, `strategy-assistant`, `signal-advisor`,
+        `linkedin-posts` : balises et consigne présentes, même faille de balise fermante
+      - Déjà en place : Sophie ne fait rien sans le clic « Confirmer », et un brouillon n'est jamais envoyé
+      Proposition : une fonction partagée `_shared/prompt-data.ts` qui neutralise les délimiteurs dans toute donnée
+      (`<` et `>` remplacés par `‹` et `›`, retours à la ligne des champs d'une ligne supprimés, `#` en début de ligne
+      échappé), utilisée par chaque fonction avant de placer une donnée dans un prompt ; règle « données » de
+      `draft-message` étendue aux champs de la fiche et de la personne ; test qui vérifie qu'aucun texte ne peut
+      fermer une balise. Fonctions à redéployer (feu vert) : `sophie-chat`, `draft-message`, `company-deep-dive`
 - [ ] O1 Durcissement : RLS restrictive pour les jetons avec `client_id` (aucun `DELETE`, tables CRM seulement),
       garde dans les fonctions Supabase sensibles, inventaire des RPC `SECURITY DEFINER`, API Auth vérifiée
 - [ ] O2 Page `/oauth/consent` + « Paramètres > Assistants connectés » (liste et révocation). À prendre en compte :
@@ -469,7 +531,13 @@ chacune mise en ligne et testée avant la suivante.
 - « Dernier échange » d'une fiche (`last_interaction_at`) avancé par tout échange fait, y compris les événements de
   Filonea (`system_event`, par exemple la note de chronologie d'une entrée en démarche) : trigger
   `update_company_last_interaction` (00010). L'app, Sophie et `get_prospect` affichent donc parfois la date d'un
-  événement comme date du dernier échange (vu le 4/12, étape 8). Corriger = changer un trigger (change un comportement)
+  événement comme date du dernier échange (vu le 4/12, étape 8). Corriger = changer un trigger (change un comportement).
+  De même, supprimer un échange ne recalcule pas cette date : AMBRANA affiche un dernier échange le 12/11 sans
+  aucun échange (vu au test L20)
+- Sophie calcule encore ses heures avec Paris écrit en dur (`parisTime` dans `actions/sophie.ts`, `todayInParis`
+  dans `sophie-chat`) alors que le MCP passe par l'horloge de la base (`account_clock`, 00107, étape 9A). Petite PR
+  à part : faire passer Sophie par `account_clock` (change un comportement : redéploiement de `sophie-chat`)
+- Injection de prompt stockée : voir O0 (à traiter avant O5)
 - Journaux du serveur MCP : le SDK écrit « responseMode: 'json' drops mid-call notifications » à chaque appel
   (avertissement sans effet, le gestionnaire étant créé à chaque requête). Bruit dans les journaux Netlify ; à
   revoir avec le journal `mcp_tool_calls` (étape 10)
