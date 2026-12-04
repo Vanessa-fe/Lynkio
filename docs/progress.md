@@ -83,8 +83,7 @@ appliquées avec feu vert.
 
 ## Ce qui reste (dette et améliorations notées)
 
-- **Temps ajouté par le contrôle d'un appel** : PR « contrôle en un aller-retour » (migration 00110, en attente du
-  feu vert de Vanessa). Reste à mesurer en production après la mise en ligne, et à vérifier les régions de Netlify
+- **Temps ajouté par le contrôle d'un appel** : contrôle en un aller-retour (#231, 00110 appliquée). Reste à mesurer en production après la mise en ligne, et à vérifier les régions de Netlify
   et de Supabase.
 - Faire tourner `npm run test:integration` sur GitHub Actions à chaque PR ; y passer aussi les tests SQL
   (`cron_secret.sql` à adapter).
@@ -95,7 +94,7 @@ appliquées avec feu vert.
 
 ## Prochaine étape
 
-**Contrôle des appels en un aller-retour (PR ouverte, non fusionnée)**
+**Contrôle des appels en un aller-retour (#231 fusionnée ; 00110 appliquée en production le 4/12)**
 - Fait : `hit_my_mcp_call()` (00110, additive) compte l'appel (minute, jour ; mêmes seaux qu'avant) et rend
   l'abonnement, en un seul aller-retour au lieu de deux ; la décision reste dans Next (`getAccess`, `PLAN_LIMITS`).
   Le journal est écrit après la réponse (`after` de Next) ; la durée notée reste celle de l'appel.
@@ -103,8 +102,8 @@ appliquées avec feu vert.
   accès fait aussi monter ses compteurs (sans effet). Base injoignable : on laisse passer, comme avant.
 - Tests : `npm run check`, `npm run test:integration` (journal relu jusqu'à 5 s, puisqu'il arrive après la réponse),
   `supabase/tests/mcp_call_gate.sql` sur la base locale : OK.
-- **Ordre de mise en ligne : appliquer 00110 AVANT de publier le code** (sans elle, le contrôle échoue et laisse
-  tout passer). Puis vérifier en production : temps d'un appel, et que les lignes du journal arrivent bien (after
+- 00110 appliquée en production le 4/12 (test SQL en ligne réussi, transaction annulée) : le code peut être
+  publié. Après la mise en ligne, vérifier en production : temps d'un appel, et que les lignes du journal arrivent bien (after
   sous Netlify).
 
 **Ensuite, au choix de Vanessa :** O0, les données des prompts (neutraliser les délimiteurs dans tout texte placé
