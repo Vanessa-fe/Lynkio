@@ -437,7 +437,7 @@ chacune mise en ligne et testée avant la suivante.
       lien, notes, prochaine action, montant ; même appel → reconnu par l'e-mail ; autre personne avec le même site
       → même fiche ; note d'une personne seule enregistrée) et P9 (« Nouvelle personne » dans l'app : fiche
       « manual » sans ces champs, comme avant ; même nom ajouté une seconde fois, la règle restant réservée au MCP)
-      réussis vers 10 h 35 ; fiches d'essai supprimées
+      réussis vers 10 h 30 ; fiches d'essai supprimées
 
 | # | Cas (9B) | Attendu | Test |
 |---|---|---|---|
