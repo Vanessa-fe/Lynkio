@@ -703,7 +703,7 @@ ligne. Une seule PR pour O1.
 - [x] O2 (en ligne le 4/12, PR #243 ; 00112 appliquée en production le 4/12) Page `/oauth/consent` + « Paramètres > Assistants connectés » (liste et révocation), plan détaillé ci-dessous. À prendre en compte :
       un jeton reste valable jusqu'à son expiration (≈ 1 h), même après déconnexion ou révocation (vérification de
       signature sans appel réseau, étape 7)
-- [ ] O3 Métadonnées RFC 9728 pour `https://filonea.fr/api/mcp` (PR #245, fusionnée le 4/12 ; plan détaillé ci-dessous)
+- [x] O3 (en ligne le 4/12, PR #245) Métadonnées RFC 9728 pour `https://filonea.fr/api/mcp`, plan détaillé ci-dessous
 - [ ] O4 Réglages Supabase (Vanessa) : OAuth Server, Authorization Path `/oauth/consent`, DCR
 - [ ] O5 Test dans Claude avec le Compte Test, après mise en ligne
 
@@ -916,6 +916,7 @@ Aucun risque à la mise en ligne : sans serveur OAuth activé (O4), les métadon
   `/auth/v1/.well-known/openid-configuration` (3e adresse de la spec) répond : un client MCP la trouve quand même.
   Portées annoncées : `openid profile email phone offline_access` ; `authorization_response_iss_parameter_supported`
   non annoncé. À vérifier en ligne après O4 : les adresses à la racine de `supabase.co`.
+- En ligne le 4/12 (code mis en ligne par Vanessa) : document et 401 vérifiés avec `curl` sur `filonea.fr` (cas 1 et 5).
 
 ## Dette technique repérée (non corrigée sauf mention)
 
