@@ -1,6 +1,6 @@
 # Avancement : serveur MCP de Filonea
 
-Point au **5 décembre 2026, vers 0 h 10 (heure de Paris)**. Ce document dit où on en est, quelles décisions ont été
+Point au **5 décembre 2026, vers 17 h 20 (heure de Paris)**. Ce document dit où on en est, quelles décisions ont été
 prises et ce qui vient ensuite. Le détail de chaque étape (cas de test, migrations, résultats) est dans
 [mcp-plan.md](mcp-plan.md) ; l'avancement général du produit dans [avancement.md](avancement.md).
 
@@ -125,7 +125,8 @@ dans Assistants connectés, encart dans Aide, section « Assistants IA connecté
 de confidentialité (texte de Vanessa, avec les écritures ajoutées). Guide suivi par Vanessa dans claude.ai le 5/12
 vers 10 h 40 : ça fonctionne. La feuille de route MCP OAuth (O0 à O6) est terminée.
 Règle : ne jamais présenter le connecteur comme réservé à Claude (« serveur MCP », « assistant IA » ; noms
-seulement pour le SEO). Mention sur l'accueil et les tarifs (PR #251). Suite possible : suivre
+seulement pour le SEO). Mention sur l'accueil et les tarifs (PR #251, mise en ligne par Vanessa le 5/12 vers
+17 h 20 ; elle a vérifié que tout fonctionne). Suite possible : suivre
 `mcp_guide_url_copied` et `mcp_tool_calls` dans PostHog, ou la dette listée plus haut.
 
 Avant O6 : Pistes notées : regarder de plus près l'audience des jetons OAuth (voir ci-dessous) ;
