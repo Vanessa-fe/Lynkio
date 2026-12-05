@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { ConnectClaudeCard } from '@/components/settings/connect-claude-card'
+import { ConnectAssistantCard } from '@/components/settings/connect-assistant-card'
 import { ConnectedAssistants } from '@/components/settings/connected-assistants'
 import { getConnectedAssistants } from '@/lib/queries/oauth'
 
@@ -14,10 +14,10 @@ export default async function ConnectedAssistantsPage() {
       <div>
         <h1 className="text-3xl font-bold">Assistants connectés</h1>
         <p className="mt-2 text-muted-foreground">
-          Les assistants IA (Claude…) que vous avez autorisés à travailler dans votre compte Filonea.
+          Les assistants IA que vous avez autorisés à travailler dans votre compte Filonea.
         </p>
       </div>
-      <ConnectClaudeCard />
+      <ConnectAssistantCard />
       <ConnectedAssistants assistants={assistants} />
     </div>
   )

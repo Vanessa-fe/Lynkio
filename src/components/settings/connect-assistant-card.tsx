@@ -7,13 +7,13 @@ import { mcpResourceUrl } from '@/lib/mcp/resource-metadata'
 import { SITE_URL } from '@/lib/site'
 
 /** Point d'entrée dans Paramètres > Assistants connectés (étape O6) : l'adresse à coller et le lien du guide */
-export function ConnectClaudeCard() {
+export function ConnectAssistantCard() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Connecter Claude</CardTitle>
+        <CardTitle>Connecter un assistant IA</CardTitle>
         <CardDescription>
-          Dans Claude, ajoutez un connecteur personnalisé avec cette adresse, puis autorisez-le dans Filonea.
+          Dans votre assistant IA, ajoutez un serveur MCP personnalisé avec cette adresse, puis autorisez-le dans Filonea.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">

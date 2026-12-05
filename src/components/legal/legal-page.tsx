@@ -12,7 +12,7 @@ const LINKS = [
 
 /**
  * Mise en page commune des pages légales : texte lisible, titres et listes stylés sans plugin.
- * Sert aussi au guide public « Connecter Claude » : `updatedAt={null}` masque la date des textes légaux.
+ * Sert aussi au guide public « Connecter votre assistant IA » : `updatedAt={null}` masque la date des textes légaux.
  */
 export function LegalPage({
   title,

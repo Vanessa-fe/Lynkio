@@ -60,6 +60,10 @@ const nextConfig = {
   // Statistiques PostHog (région Europe) envoyées via filonea.fr/ingest plutôt qu'au domaine de
   // PostHog, que les bloqueurs de publicité arrêtent souvent. En ligne, c'est netlify.toml qui relaie
   // (ces réécritures abîment les envois compressés sur Netlify) : celles-ci servent en local.
+  // Guide d'abord publié sous /connecter-claude (5/12) : renommé pour ne viser aucun assistant en particulier
+  async redirects() {
+    return [{ source: '/connecter-claude', destination: '/connecter-assistant-ia', permanent: true }]
+  },
   async rewrites() {
     return [
       {

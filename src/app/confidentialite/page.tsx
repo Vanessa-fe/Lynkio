@@ -151,7 +151,7 @@ export default function PrivacyPage() {
 
       <h3>Assistants IA connectés</h3>
       <p>
-        Vous pouvez choisir de connecter un assistant IA tiers à Filonea, par exemple Claude, fourni par Anthropic.
+        Vous pouvez choisir de connecter à Filonea un assistant IA fourni par un tiers, grâce au serveur MCP de Filonea.
         Après votre autorisation, cette connexion lui permet de consulter les fiches, contacts, échanges et relances
         accessibles avec les permissions accordées, et, à votre demande, de créer des fiches, de noter des échanges et
         de programmer des relances dans Filonea (noter un échange peut faire avancer l&apos;étape d&apos;une fiche,

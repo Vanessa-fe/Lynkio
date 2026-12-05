@@ -1,14 +1,16 @@
-// Guide « Connecter Claude à Filonea » (étape O6) : textes de la page publique /connecter-claude et des encarts de
-// l'app. Les libellés de Claude sont ceux de son interface en français (relevés par Vanessa le 5/12/2026) : à
-// revoir si Claude les change. Ce que l'assistant pourra ou ne pourra pas faire n'est PAS ici : la page le lit dans
-// consent-copy.ts, comme la page d'autorisation, pour que le guide ne promette jamais autre chose qu'elle.
-// Guillemets avec espaces insécables (« et ») : un guillemet ne se retrouve jamais seul en début de ligne.
+// Guide « Connecter votre assistant IA à Filonea » (étape O6) : textes de la page publique et des encarts de
+// l'app. Règle de Vanessa (5/12) : ne jamais viser un seul assistant. On parle de « serveur MCP » et d'« assistant
+// IA », sans nommer de marque (sauf dans les métadonnées SEO de la page). Les libellés varient d'un assistant à
+// l'autre (« connecteur personnalisé », « serveur MCP personnalisé »…) : les étapes donnent les deux.
+// Ce que l'assistant pourra ou ne pourra pas faire n'est PAS ici : la page le lit dans consent-copy.ts, comme la
+// page d'autorisation, pour que le guide ne promette jamais autre chose qu'elle.
+// Guillemets avec espaces insécables : un guillemet ne se retrouve jamais seul en début de ligne.
 // Sans import à l'exécution : testé par `npm run check` (connect-guide.check.ts).
 
-/** Chemin de la page publique du guide */
-export const CONNECT_GUIDE_PATH = '/connecter-claude'
+/** Chemin de la page publique du guide (l'ancienne adresse /connecter-claude y est redirigée, next.config.js) */
+export const CONNECT_GUIDE_PATH = '/connecter-assistant-ia'
 
-/** Exemples de demandes à faire à Claude une fois connecté (chacune passe par un outil MCP existant) */
+/** Exemples de demandes à faire à l'assistant une fois connecté (chacune passe par un outil MCP existant) */
 export const CONNECT_EXAMPLES = [
   'Ajoute cette mission dans Filonea et programme une relance jeudi.',
   'Quelles relances dois-je faire aujourd’hui dans Filonea ?',
@@ -18,30 +20,32 @@ export const CONNECT_EXAMPLES = [
 export type ConnectStep = { title: string; detail: string }
 
 /**
- * Étapes dans Claude, dans l'ordre. L'adresse du serveur s'affiche à part, avec un bouton « Copier », entre
+ * Étapes dans l'assistant, dans l'ordre. L'adresse du serveur s'affiche à part, avec un bouton « Copier », entre
  * l'étape 2 et l'étape 3.
  */
 export const CONNECT_STEPS: readonly ConnectStep[] = [
   {
-    title: 'Ouvrez les connecteurs de Claude',
-    detail: 'Sur claude.ai ou dans l’application de bureau : menu « Personnaliser », onglet « Connecteurs ».',
+    title: 'Ouvrez les réglages de votre assistant IA',
+    detail: 'Cherchez la partie consacrée aux connecteurs, aux plugins ou aux serveurs MCP.',
   },
   {
-    title: 'Ajoutez un connecteur personnalisé',
-    detail: 'Cliquez sur « + », puis sur « Ajouter un connecteur personnalisé ».',
+    title: 'Ajoutez un serveur MCP personnalisé',
+    detail:
+      'Le bouton s’appelle selon l’assistant « Ajouter un serveur MCP personnalisé » ou « Ajouter un connecteur personnalisé ».',
   },
   {
     title: 'Collez l’adresse de Filonea',
-    detail: 'Dans le champ « URL du serveur », collez l’adresse ci-dessus, puis cliquez sur « Continuer ».',
+    detail:
+      'Dans le champ de l’adresse (« URL du serveur »), collez l’adresse ci-dessus et validez. Si l’assistant demande un mode de connexion, choisissez OAuth.',
   },
   {
-    title: 'Autorisez Claude dans Filonea',
+    title: 'Autorisez l’assistant dans Filonea',
     detail:
-      'Une page de Filonea s’ouvre (connectez-vous si besoin). Elle dit ce que Claude pourra et ne pourra pas faire. Vérifiez que le retour se fait vers claude.ai, puis cliquez sur « Autoriser ».',
+      'Une page de Filonea s’ouvre (connectez-vous si besoin). Elle dit ce que l’assistant pourra et ne pourra pas faire. Vérifiez que le retour se fait vers le site de votre assistant, puis cliquez sur « Autoriser ».',
   },
   {
     title: 'Activez Filonea dans une conversation',
-    detail: 'En bas à gauche de la conversation : « + », puis « Connecteurs », et activez Filonea.',
+    detail: 'Selon l’assistant, Filonea est disponible tout de suite ou s’active dans la liste des outils de la conversation.',
   },
 ]
 
@@ -58,7 +62,7 @@ export function mcpLimitsSentence(limits: Record<string, CallLimits>, labels: Re
   const describe = ({ mcpCallsPerMinute, mcpCallsPerDay }: CallLimits) =>
     `${count(mcpCallsPerMinute)} actions par minute et ${count(mcpCallsPerDay)} par jour`
   const distinct = [...new Set(plans.map(([, planLimits]) => describe(planLimits)))]
-  if (distinct.length === 1) return `Claude peut faire jusqu’à ${distinct[0]}.`
+  if (distinct.length === 1) return `L’assistant peut faire jusqu’à ${distinct[0]}.`
   const perPlan = plans.map(([plan, planLimits]) => `${describe(planLimits)} avec l’offre ${labels[plan] ?? plan}`)
-  return `Claude peut faire jusqu’à ${perPlan.join(', et ')}.`
+  return `L’assistant peut faire jusqu’à ${perPlan.join(', et ')}.`
 }

@@ -14,7 +14,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
       priority: 0.4,
     },
     {
-      url: `${SITE_URL}/connecter-claude`,
+      url: `${SITE_URL}/connecter-assistant-ia`,
       changeFrequency: 'monthly',
       priority: 0.5,
     },

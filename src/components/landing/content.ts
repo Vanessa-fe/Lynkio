@@ -29,7 +29,7 @@ export const brand = {
 
 export const hero = {
   eyebrow: 'L’outil de prospection des freelances',
-  title: 'Trouvez de nouvelles entreprises\n*à prospecter chaque\u00a0semaine.*',
+  title: 'Trouvez de nouvelles entreprises\n*à prospecter chaque semaine.*',
   intro:
     'Filonea recherche automatiquement des entreprises selon vos critères. Repérez celles à contacter en priorité et gardez le fil de vos relances.',
 }
@@ -202,6 +202,7 @@ export const plans = [
       'Fiche entreprise complète',
       'E-mails de prospection rédigés par Sophie, avec votre propre clé d’IA',
       'Suivi des prospects et rappels à planifier',
+      'Serveur MCP : votre suivi depuis votre assistant IA',
       'Export de vos données',
     ],
   },
@@ -263,6 +264,11 @@ export const faq = [
     question: 'Ai-je besoin d’une clé API pour utiliser Filonea ?',
     answer:
       'Non avec l’offre Pro, essai compris : l’IA est incluse. Vous pouvez discuter avec Sophie, obtenir de l’aide pour rédiger vos messages et utiliser la fonction « Approfondir » sans rien configurer, dans la limite de quantités mensuelles (par exemple 300 messages préparés par Sophie et 40 analyses « Approfondir » par mois, la moitié pendant l’essai). Avec l’offre Essentiel, vous pouvez rechercher des entreprises, consulter leurs fiches et leurs scores, et suivre vos prospects sans IA ; pour utiliser l’IA, ajoutez votre propre clé API.',
+  },
+  {
+    question: 'Puis-je utiliser Filonea depuis mon assistant IA ?',
+    answer:
+      'Oui, avec les offres Essentiel et Pro, essai compris. Filonea propose un serveur MCP, le standard qui permet de connecter un assistant IA compatible à votre compte. Vous pouvez alors lui demander d’ajouter une mission, de noter un échange, de programmer une relance ou de lister vos relances du jour. Vous l’autorisez vous-même, il ne peut rien supprimer ni envoyer de message à votre place, et vous le déconnectez quand vous voulez. Le guide « Connecter votre assistant IA à Filonea » donne les étapes.',
   },
   {
     question: 'Puis-je importer mes prospects existants ?',

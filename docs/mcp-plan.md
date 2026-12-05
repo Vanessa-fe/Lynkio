@@ -1044,6 +1044,10 @@ Tests : `npm run lint`, `npm run typecheck`, `npm run check`. Pas de `test:integ
 - Écrans connectés (cas 7, 8) regardés par Vanessa en local : design validé, PR #249 fusionnée le 5/12 vers 10 h 15.
 - Cas 11 réussi le 5/12 vers 10 h 40 : Vanessa a suivi le guide en ligne dans claude.ai, sur son compte principal
   (pas le Compte Test), et la connexion fonctionne sans autre aide.
+- Règle de Vanessa (5/12 après-midi) : ne jamais viser un seul assistant. Le guide devient générique
+  (`/connecter-assistant-ia`, « serveur MCP », « assistant IA », libellés des deux familles d'interfaces), l'ancienne
+  adresse `/connecter-claude` est redirigée (308) ; les assistants ne sont nommés que dans les métadonnées SEO.
+  Mention sur l'accueil (FAQ, pied de page) et dans les offres : PR #251.
 
 ## Dette technique repérée (non corrigée sauf mention)
 

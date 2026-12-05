@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/button'
 import { useToast } from '@/lib/hooks/use-toast'
 import { cn } from '@/lib/utils'
 
-/** Adresse du serveur MCP à coller dans Claude, avec « Copier » (guide public et Paramètres) */
+/** Adresse du serveur MCP à coller dans un assistant IA, avec « Copier » (guide public et Paramètres) */
 export function CopyMcpUrl({ url, from, className }: { url: string; from: 'guide' | 'settings'; className?: string }) {
   const { toast } = useToast()
   const [copied, setCopied] = useState(false)
@@ -17,7 +17,7 @@ export function CopyMcpUrl({ url, from, className }: { url: string; from: 'guide
       await navigator.clipboard.writeText(url)
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
-      toast({ title: 'Adresse copiée', description: 'Collez-la dans le champ « URL du serveur » de Claude.' })
+      toast({ title: 'Adresse copiée', description: 'Collez-la dans les réglages de votre assistant IA.' })
       // Mesure de l'intérêt pour le connecteur ; les connexions réelles se lisent dans mcp_tool_calls
       posthog.capture('mcp_guide_url_copied', { from })
     } catch {
