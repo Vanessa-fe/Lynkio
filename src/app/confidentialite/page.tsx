@@ -149,6 +149,31 @@ export default function PrivacyPage() {
         </li>
       </ul>
 
+      <h3>Assistants IA connectés</h3>
+      <p>
+        Vous pouvez choisir de connecter un assistant IA tiers à Filonea, par exemple Claude, fourni par Anthropic.
+        Après votre autorisation, cette connexion lui permet de consulter les fiches, contacts, échanges et relances
+        accessibles avec les permissions accordées, et, à votre demande, de créer des fiches, de noter des échanges et
+        de programmer des relances dans Filonea (noter un échange peut faire avancer l&apos;étape d&apos;une fiche,
+        comme dans l&apos;application), afin de répondre à vos demandes. Les fiches qu&apos;il crée sont marquées
+        « via un assistant IA ».
+      </p>
+      <p>
+        Les informations consultées sont transmises au service d&apos;IA connecté. Leur traitement et leur éventuelle
+        conservation par ce service dépendent de ses conditions d&apos;utilisation, de sa politique de confidentialité
+        et des paramètres de votre compte.
+      </p>
+      <p>
+        Cette connexion ne permet ni de supprimer des données dans Filonea ni d&apos;envoyer des messages à vos
+        contacts. Les coordonnées des personnes ayant demandé à ne plus être contactées sont exclues des données
+        transmises.
+      </p>
+      <p>
+        Vous pouvez révoquer cet accès à tout moment dans Paramètres &gt; Assistants connectés. Cette révocation bloque
+        les accès futurs, sans entraîner automatiquement l&apos;effacement des informations déjà transmises au service
+        connecté.
+      </p>
+
       <h2>Combien de temps</h2>
       <ul>
         <li>Les données de votre compte : tant que votre compte existe.</li>

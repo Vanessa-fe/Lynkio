@@ -948,6 +948,100 @@ que le cookie fabriqué a le bon format) ; la page elle-même a été vérifiée
 
 Si un cas échoue : diagnostic de la couche, correctif proposé, rien en production sans l'accord de Vanessa.
 
+### O6 — Ouvrir le connecteur aux utilisatrices (plan validé le 5/12)
+
+**But.** Une utilisatrice de Filonea trouve seule comment connecter Claude, le fait en 2 minutes sans aide, et sait
+ce que Claude pourra et ne pourra pas faire. Techniquement, tout est déjà ouvert (O0 à O5, preuve en prod #248) :
+n'importe quel compte actif peut ajouter `https://filonea.fr/api/mcp`. Ce qui manque, c'est de le **dire**.
+Une PR, sans migration, sans fonction Edge, sans changement de droits.
+
+**Ce que dit Claude (aide officielle, lue le 5/12)** : connecteurs personnalisés pour les offres Free (un seul
+connecteur personnalisé), Pro, Max, Team et Enterprise, sur claude.ai et l'app de bureau. Chemin : « Customize >
+Connectors », « + Add », « Add custom connector », adresse, « Add ». Team/Enterprise : seul un propriétaire de
+l'organisation peut l'ajouter, les membres cliquent ensuite « Connect ». Dans une conversation : « + » en bas à
+gauche > « Connectors », un interrupteur par connecteur. Les libellés français de l'interface sont à recopier
+depuis l'écran de Vanessa (elle l'a fait en O5) : je ne les invente pas.
+
+#### Ce qui change
+
+1. **Page publique `/connecter-claude`** (comme les pages légales : sans connexion, dans le sitemap).
+   - Ce que ça permet, avec 3 exemples de demandes (« ajoute cette mission et programme une relance jeudi »…).
+   - Avant de commencer : un compte Filonea actif (Essentiel ou Pro, essai compris) et un compte Claude
+     (gratuit = un seul connecteur personnalisé ; Team/Enterprise = demander au propriétaire).
+   - Les étapes, avec l'adresse du serveur et un bouton « Copier ».
+   - La page d'autorisation de Filonea : ce que Claude pourra / ne pourra pas faire, **lu dans
+     `consent-copy.ts`** (même source que `/oauth/consent` : la page d'aide ne peut pas promettre autre chose).
+   - L'utiliser dans une conversation ; le déconnecter (Filonea > Paramètres > Assistants connectés, ou Claude).
+   - En cas de souci : essai terminé (message de l'app), limites (60 appels/minute, 1 000/jour, lues dans
+     `PLAN_LIMITS`), « Session fermée » = reconnecter, lien vers le formulaire d'aide.
+2. **Points d'entrée dans l'app**
+   - « Paramètres > Assistants connectés » : une carte « Connecter Claude » au-dessus de la liste (adresse +
+     « Copier » + lien vers le guide). La liste vide dit « Aucun assistant connecté » + lien vers le guide.
+   - Page « Aide » : un encart « Connecter Claude à Filonea » au-dessus du formulaire.
+3. **Logique dans `src/lib/mcp/connect-guide.ts`** (pur, testable) : l'adresse du serveur (réutilise
+   `mcpResourceUrl(SITE_URL)`, donc identique à celle publiée en O3), les exemples, les étapes, les limites.
+   Les composants n'ont que de l'affichage.
+4. **Politique de confidentialité** : une puce de plus dans « Avec qui » : « L'assistant IA que vous connectez
+   (Claude…) : il lit et écrit les fiches, relances et échanges que vous lui demandez, sous vos propres conditions
+   avec lui. Vous le déconnectez à tout moment. » Sans elle, la page ne dit pas que des données de prospects partent
+   chez Anthropic quand l'utilisatrice le décide. **Texte juridique : ton accord sur la formulation.**
+5. **Mesure (PostHog)** : `mcp_guide_url_copied` (`{ from: 'guide' | 'settings' }`). Le nombre de connexions,
+   lui, se lit déjà dans `mcp_tool_calls` : rien de plus côté serveur.
+
+#### Choix et compromis (à valider)
+
+- **Page publique plutôt que réservée aux connectées.** On peut l'envoyer à une prospecte, la citer sur la page
+  d'accueil plus tard, et elle sert de lien « documentation » si on propose un jour Filonea à l'annuaire de
+  connecteurs de Claude. Compromis : l'adresse du serveur devient visible, mais elle l'est déjà (document O3) et
+  rien ne passe sans OAuth.
+- **Sans captures d'écran.** L'interface de Claude change souvent : une capture fausse trompe plus qu'un texte.
+  Les étapes suivent les libellés exacts ; on pourra ajouter des captures plus tard.
+- **Claude seulement.** ChatGPT accepte aussi des serveurs MCP (mode développeur), mais pas testé : le guide dit
+  « Claude » ; le titre de la carte dans Paramètres reste « Assistants connectés ».
+- **Pas d'annonce** (e-mail Brevo, bannière, page d'accueil) dans cette PR : à décider une fois la page en ligne.
+
+#### Cas de test
+
+| # | Où | Action | Attendu |
+|---|---|---|---|
+| 1 | `connect-guide.check.ts` | Adresse du guide | = `mcpResourceUrl(SITE_URL)` = `resource` du document O3 |
+| 2 | idem | Lignes « pourra / ne pourra pas » | Celles de `consent-copy.ts`, une par outil MCP |
+| 3 | idem | Limites citées | = `PLAN_LIMITS` (Essentiel et Pro) |
+| 4 | Navigateur, déconnectée | Ouvrir `/connecter-claude` | Page affichée, pas de renvoi vers `/login` |
+| 5 | idem | « Copier » | Adresse dans le presse-papiers, message « Adresse copiée » |
+| 6 | idem | Ouvrir `/sitemap.xml` | Contient `/connecter-claude` |
+| 7 | Compte Test, local | Paramètres > Assistants connectés, aucun assistant | Carte « Connecter Claude » + lien du guide dans la liste vide |
+| 8 | idem | Page « Aide » | Encart avec lien vers le guide |
+| 9 | Mobile (375 px) | Les 3 écrans | Lisibles, adresse qui passe à la ligne sans déborder |
+| 10 | Clavier | Tab jusqu'à « Copier », Entrée | Copie faite, focus visible |
+| 11 | En ligne, après mise en ligne (Vanessa) | Suivre le guide pas à pas dans claude.ai (Compte Test) | Connexion réussie sans autre aide ; libellés du guide = ceux de l'écran |
+| 12 | `/confidentialite` | Lire « Avec qui » | Puce « assistant IA que vous connectez » |
+
+Tests : `npm run lint`, `npm run typecheck`, `npm run check`. Pas de `test:integration` (aucun changement serveur).
+
+#### Ordre
+
+1. Ce plan validé (et la phrase de la politique de confidentialité).
+2. Vanessa me donne les libellés français de Claude (ou une capture de « Connecteurs » et du bouton d'ajout).
+3. Code dans cette même PR, tests 1 à 10 et 12 en local, captures pour relecture du design.
+4. Fusion, mise en ligne par Vanessa, cas 11 sur le Compte Test.
+
+#### Résultats (5/12)
+
+- Libellés français de Claude relevés par Vanessa (captures) : onglet « Connecteurs », « + » puis « Ajouter un
+  connecteur personnalisé », champ « URL du serveur », « Continuer ». Le nom du menu qui mène à l'onglet
+  (« Personnaliser », traduction de « Customize ») n'était pas sur les captures : à vérifier au cas 11.
+- Phrase de confidentialité proposée mot pour mot à Vanessa ; date des pages légales passée au 5 décembre 2026.
+- Fait : `src/lib/mcp/connect-guide.ts` (étapes, exemples, phrase des limites tirée de `PLAN_LIMITS`), page
+  `/connecter-claude` (mise en page des pages légales, sans la date), `CopyMcpUrl` (événement
+  `mcp_guide_url_copied`), carte dans Assistants connectés, lien dans la liste vide, encart dans Aide, route publique,
+  sitemap. Guillemets français avec espaces insécables (sinon « » restait seul en début de ligne).
+- Cas 1 : l'adresse vient de `mcpResourceUrl(SITE_URL)` dans les deux écrans (pas de copie de l'adresse dans le
+  guide) ; le test vérifie la fonction.
+- Tests : `npm run check` 297/297, lint et typecheck OK. `next dev` dans le conteneur : cas 4 (200 sans connexion),
+  5 et 10 (Tab jusqu'à « Copier », Entrée : adresse dans le presse-papiers, message « Adresse copiée »), 6 (sitemap),
+  9 (375 px, aucun débordement). Cas 7, 8 et 12 en écran connecté : à regarder par Vanessa (pas de Supabase ici).
+
 ## Dette technique repérée (non corrigée sauf mention)
 
 - ~~Règle de doublons en 4 versions~~ : corrigé à l'étape 3 (3.1 à 3.4)
