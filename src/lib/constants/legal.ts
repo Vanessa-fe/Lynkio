@@ -9,10 +9,10 @@ export const LEGAL = {
   supportEmail: 'support@filonea.fr',
   vat: 'TVA non applicable, article 293 B du Code général des impôts',
   host: 'Netlify, Inc., 101 2nd Street, San Francisco, CA 94105, États-Unis',
-  updatedAt: '27 novembre 2026',
+  updatedAt: '5 décembre 2026',
 }
 
 export const LEGAL_ROUTES = ['/mentions-legales', '/conditions', '/confidentialite']
 
 // Pages ouvertes à tous, connecté ou non (en plus des pages légales)
-export const PUBLIC_ROUTES = ['/contact']
+export const PUBLIC_ROUTES = ['/contact', '/connecter-claude']

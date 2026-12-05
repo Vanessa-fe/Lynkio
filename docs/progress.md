@@ -119,7 +119,11 @@ Chaque étape a été testée en vrai (en local puis en production) ; migrations
 
 ## Prochaine étape
 
-À décider avec Vanessa. Pistes notées : regarder de plus près l'audience des jetons OAuth (voir ci-dessous) ;
+**O6, ouvrir le connecteur aux utilisatrices (PR #249)** : guide public `/connecter-claude`, carte « Connecter
+Claude » dans Assistants connectés, encart dans Aide, phrase de confidentialité. Après la mise en ligne : suivre le
+guide dans claude.ai avec le Compte Test (cas 11), puis décider d'une annonce (e-mail, page d'accueil).
+
+Avant O6 : Pistes notées : regarder de plus près l'audience des jetons OAuth (voir ci-dessous) ;
 ouvrir le serveur aux utilisatrices (page d'aide « Connecter Claude ») ; la dette listée plus haut.
 
 **Preuve en production du refus des jetons OAuth (PR #248) : réussie le 5/12 vers 9 h 45**

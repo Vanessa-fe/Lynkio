@@ -948,7 +948,7 @@ que le cookie fabriqué a le bon format) ; la page elle-même a été vérifiée
 
 Si un cas échoue : diagnostic de la couche, correctif proposé, rien en production sans l'accord de Vanessa.
 
-### O6 — Ouvrir le connecteur aux utilisatrices (plan du 5/12, à valider)
+### O6 — Ouvrir le connecteur aux utilisatrices (plan validé le 5/12)
 
 **But.** Une utilisatrice de Filonea trouve seule comment connecter Claude, le fait en 2 minutes sans aide, et sait
 ce que Claude pourra et ne pourra pas faire. Techniquement, tout est déjà ouvert (O0 à O5, preuve en prod #248) :
@@ -1025,6 +1025,22 @@ Tests : `npm run lint`, `npm run typecheck`, `npm run check`. Pas de `test:integ
 2. Vanessa me donne les libellés français de Claude (ou une capture de « Connecteurs » et du bouton d'ajout).
 3. Code dans cette même PR, tests 1 à 10 et 12 en local, captures pour relecture du design.
 4. Fusion, mise en ligne par Vanessa, cas 11 sur le Compte Test.
+
+#### Résultats (5/12)
+
+- Libellés français de Claude relevés par Vanessa (captures) : onglet « Connecteurs », « + » puis « Ajouter un
+  connecteur personnalisé », champ « URL du serveur », « Continuer ». Le nom du menu qui mène à l'onglet
+  (« Personnaliser », traduction de « Customize ») n'était pas sur les captures : à vérifier au cas 11.
+- Phrase de confidentialité proposée mot pour mot à Vanessa ; date des pages légales passée au 5 décembre 2026.
+- Fait : `src/lib/mcp/connect-guide.ts` (étapes, exemples, phrase des limites tirée de `PLAN_LIMITS`), page
+  `/connecter-claude` (mise en page des pages légales, sans la date), `CopyMcpUrl` (événement
+  `mcp_guide_url_copied`), carte dans Assistants connectés, lien dans la liste vide, encart dans Aide, route publique,
+  sitemap. Guillemets français avec espaces insécables (sinon « » restait seul en début de ligne).
+- Cas 1 : l'adresse vient de `mcpResourceUrl(SITE_URL)` dans les deux écrans (pas de copie de l'adresse dans le
+  guide) ; le test vérifie la fonction.
+- Tests : `npm run check` 297/297, lint et typecheck OK. `next dev` dans le conteneur : cas 4 (200 sans connexion),
+  5 et 10 (Tab jusqu'à « Copier », Entrée : adresse dans le presse-papiers, message « Adresse copiée »), 6 (sitemap),
+  9 (375 px, aucun débordement). Cas 7, 8 et 12 en écran connecté : à regarder par Vanessa (pas de Supabase ici).
 
 ## Dette technique repérée (non corrigée sauf mention)
 

@@ -1,11 +1,13 @@
 'use client'
 
+import Link from 'next/link'
 import { useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { confirmAction } from '@/components/ui/confirm-dialog'
 import { disconnectAssistant } from '@/lib/actions/oauth'
+import { CONNECT_GUIDE_PATH } from '@/lib/mcp/connect-guide'
 import { useToast } from '@/lib/hooks/use-toast'
 import type { ConnectedAssistant } from '@/lib/queries/oauth'
 import { formatDate } from '@/lib/utils/dates'
@@ -22,7 +24,12 @@ export function ConnectedAssistants({ assistants }: { assistants: ConnectedAssis
       </CardHeader>
       <CardContent>
         {assistants.length === 0 ? (
-          <p className="text-sm text-muted-foreground">Aucun assistant connecté.</p>
+          <p className="text-sm text-muted-foreground">
+            Aucun assistant connecté.{' '}
+            <Link href={CONNECT_GUIDE_PATH} className="font-medium text-primary hover:underline">
+              Comment connecter Claude
+            </Link>
+          </p>
         ) : (
           <ul className="divide-y text-sm">
             {assistants.map((assistant) => (

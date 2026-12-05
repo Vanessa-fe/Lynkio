@@ -11,9 +11,18 @@ const LINKS = [
 ]
 
 /**
- * Mise en page commune des pages légales : texte lisible, titres et listes stylés sans plugin
+ * Mise en page commune des pages légales : texte lisible, titres et listes stylés sans plugin.
+ * Sert aussi au guide public « Connecter Claude » : `updatedAt={null}` masque la date des textes légaux.
  */
-export function LegalPage({ title, children }: { title: string; children: ReactNode }) {
+export function LegalPage({
+  title,
+  updatedAt = LEGAL.updatedAt,
+  children,
+}: {
+  title: string
+  updatedAt?: string | null
+  children: ReactNode
+}) {
   return (
     <div className="min-h-screen bg-cream text-ink">
       <header className="border-b border-ink/[0.07]">
@@ -26,7 +35,7 @@ export function LegalPage({ title, children }: { title: string; children: ReactN
       </header>
       <main className="mx-auto max-w-3xl px-4 py-12 md:px-6 md:py-16">
         <h1 className="font-display text-[clamp(2rem,4vw,3rem)] font-bold leading-tight tracking-[-0.03em]">{title}</h1>
-        <p className="mt-3 text-sm text-ink/55">Dernière mise à jour : {LEGAL.updatedAt}</p>
+        {updatedAt && <p className="mt-3 text-sm text-ink/55">Dernière mise à jour : {updatedAt}</p>}
         <div className="mt-10 space-y-4 leading-relaxed text-ink/80 [&_a]:text-brand-700 [&_a]:underline [&_h2]:mt-10 [&_h2]:font-display [&_h2]:text-xl [&_h2]:font-semibold [&_h2]:text-ink [&_h3]:mt-6 [&_h3]:font-semibold [&_h3]:text-ink [&_li]:mt-1 [&_strong]:text-ink [&_ul]:list-disc [&_ul]:space-y-1 [&_ul]:pl-6">
           {children}
         </div>

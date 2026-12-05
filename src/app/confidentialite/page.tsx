@@ -147,6 +147,14 @@ export default function PrivacyPage() {
           utiles (fiche de l&apos;entreprise, prénom et poste du contact, votre présentation) leur sont envoyées avec
           votre clé, sous vos propres conditions avec eux.
         </li>
+        <li>
+          <strong>L&apos;assistant IA que vous connectez à Filonea</strong> (par exemple Claude, d&apos;Anthropic),
+          seulement si vous l&apos;autorisez : il lit et enregistre les fiches, contacts, échanges et relances dont il a
+          besoin pour répondre à vos demandes. Ces informations sont alors traitées par cet assistant, sous vos propres
+          conditions avec lui. Il ne peut rien supprimer ni envoyer de message à votre place, et il ne reçoit aucune
+          coordonnée des personnes qui ont demandé à ne plus être contactées. Vous pouvez le déconnecter à tout moment
+          dans Paramètres &gt; Assistants connectés.
+        </li>
       </ul>
 
       <h2>Combien de temps</h2>
