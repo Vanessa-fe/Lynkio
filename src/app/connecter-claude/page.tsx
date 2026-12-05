@@ -7,6 +7,7 @@ import { CONNECT_EXAMPLES, CONNECT_GUIDE_PATH, CONNECT_STEPS, mcpLimitsSentence 
 import { CONSENT_CANNOT_LINES, CONSENT_TOOL_LINES } from '@/lib/mcp/consent-copy'
 import { mcpResourceUrl } from '@/lib/mcp/resource-metadata'
 import { SITE_URL } from '@/lib/site'
+import { SIGNUPS_OPEN } from '@/lib/constants/signup'
 
 export const metadata: Metadata = {
   title: 'Connecter Claude à Filonea',
@@ -38,8 +39,13 @@ export default function ConnectClaudePage() {
       <h2>Avant de commencer</h2>
       <ul>
         <li>
-          Un compte Filonea avec un abonnement Essentiel ou Pro, ou un essai en cours. Pas encore de compte ?{' '}
-          <Link href="/signup">Essayer Filonea</Link>.
+          Un compte Filonea avec un abonnement Essentiel ou Pro, ou un essai en cours.
+          {/* Inscriptions fermées : pas de lien vers une page d'inscription qui ne s'ouvre pas */}
+          {SIGNUPS_OPEN && (
+            <>
+              {' '}Pas encore de compte ? <Link href="/signup">Essayer Filonea</Link>.
+            </>
+          )}
         </li>
         <li>
           Un compte Claude. Avec l’offre gratuite de Claude, vous pouvez ajouter un seul connecteur personnalisé. Avec
