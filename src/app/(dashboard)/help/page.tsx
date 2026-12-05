@@ -23,9 +23,9 @@ export default async function HelpPage() {
               <Bot className="h-5 w-5 text-violet-500" aria-hidden />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="block font-medium">Connecter Claude à Filonea</span>
+              <span className="block font-medium">Connecter votre assistant IA à Filonea</span>
               <span className="block text-sm text-muted-foreground">
-                Ajoutez une mission, notez un échange ou programmez une relance en parlant à Claude.
+                Ajoutez une mission, notez un échange ou programmez une relance en parlant à votre assistant IA.
               </span>
             </span>
             <ArrowRight className="h-5 w-5 shrink-0 text-muted-foreground" aria-hidden />

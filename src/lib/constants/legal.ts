@@ -15,4 +15,4 @@ export const LEGAL = {
 export const LEGAL_ROUTES = ['/mentions-legales', '/conditions', '/confidentialite']
 
 // Pages ouvertes à tous, connecté ou non (en plus des pages légales)
-export const PUBLIC_ROUTES = ['/contact', '/connecter-claude']
+export const PUBLIC_ROUTES = ['/contact', '/connecter-assistant-ia']

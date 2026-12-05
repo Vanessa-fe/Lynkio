@@ -13,8 +13,8 @@ export function Footer() {
           <p>L&apos;outil de prospection des freelances.</p>
         </div>
         <div className="flex gap-5">
-          <Link href="/connecter-claude" className="hover:text-ink">
-            Connecter Claude
+          <Link href="/connecter-assistant-ia" className="hover:text-ink">
+            Assistant IA (MCP)
           </Link>
           <Link href="/contact" className="hover:text-ink">
             Contact

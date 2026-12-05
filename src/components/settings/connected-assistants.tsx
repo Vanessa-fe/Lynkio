@@ -12,7 +12,7 @@ import { useToast } from '@/lib/hooks/use-toast'
 import type { ConnectedAssistant } from '@/lib/queries/oauth'
 import { formatDate } from '@/lib/utils/dates'
 
-/** Assistants autorisés (Claude…), avec « Déconnecter » pour chacun */
+/** Assistants IA autorisés, avec « Déconnecter » pour chacun */
 export function ConnectedAssistants({ assistants }: { assistants: ConnectedAssistant[] }) {
   return (
     <Card>
@@ -27,7 +27,7 @@ export function ConnectedAssistants({ assistants }: { assistants: ConnectedAssis
           <p className="text-sm text-muted-foreground">
             Aucun assistant connecté.{' '}
             <Link href={CONNECT_GUIDE_PATH} className="font-medium text-primary hover:underline">
-              Comment connecter Claude
+              Comment connecter un assistant IA
             </Link>
           </p>
         ) : (

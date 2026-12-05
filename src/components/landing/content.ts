@@ -202,7 +202,7 @@ export const plans = [
       'Fiche entreprise complète',
       'E-mails de prospection rédigés par Sophie, avec votre propre clé d’IA',
       'Suivi des prospects et rappels à planifier',
-      'Serveur MCP : votre suivi depuis votre assistant IA (Claude, ChatGPT…)',
+      'Serveur MCP : votre suivi depuis votre assistant IA',
       'Export de vos données',
     ],
   },
@@ -268,7 +268,7 @@ export const faq = [
   {
     question: 'Puis-je utiliser Filonea depuis mon assistant IA ?',
     answer:
-      'Oui, avec les offres Essentiel et Pro, essai compris. Filonea propose un serveur MCP, le standard qui permet de connecter un assistant IA compatible (Claude, ChatGPT…) à votre compte. Vous pouvez alors lui demander d’ajouter une mission, de noter un échange, de programmer une relance ou de lister vos relances du jour. Vous l’autorisez vous-même, il ne peut rien supprimer ni envoyer de message à votre place, et vous le déconnectez quand vous voulez. Le guide « Connecter Claude à Filonea » donne les étapes pour Claude.',
+      'Oui, avec les offres Essentiel et Pro, essai compris. Filonea propose un serveur MCP, le standard qui permet de connecter un assistant IA compatible à votre compte. Vous pouvez alors lui demander d’ajouter une mission, de noter un échange, de programmer une relance ou de lister vos relances du jour. Vous l’autorisez vous-même, il ne peut rien supprimer ni envoyer de message à votre place, et vous le déconnectez quand vous voulez. Le guide « Connecter votre assistant IA à Filonea » donne les étapes.',
   },
   {
     question: 'Puis-je importer mes prospects existants ?',
