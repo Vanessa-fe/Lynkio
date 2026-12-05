@@ -77,8 +77,8 @@ export default function ConnectClaudePage() {
         ))}
       </ul>
       <p>
-        Les personnes qui ont demandé à ne plus être contactées n’apparaissent jamais avec leurs coordonnées. Ce que
-        Claude ajoute est marqué « via un assistant IA » dans Filonea.
+        Les personnes qui ont demandé à ne plus être contactées n’apparaissent jamais avec leurs coordonnées. Les fiches
+        que Claude crée sont marquées « via un assistant IA » dans Filonea.
       </p>
 
       <h2>Le déconnecter</h2>
