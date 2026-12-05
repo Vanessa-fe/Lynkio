@@ -87,6 +87,15 @@ export async function exchangeCode({ url, anonKey }, clientId, redirectUrl, veri
   )
 }
 
+/** Retrait de l'accord d'un client (ce que fait « Déconnecter » dans « Assistants connectés ») : le statut HTTP */
+export async function revoke({ url, anonKey }, sessionToken, clientId) {
+  const response = await fetch(`${url}/auth/v1/user/oauth/grants?client_id=${clientId}`, {
+    method: 'DELETE',
+    headers: { apikey: anonKey, Authorization: `Bearer ${sessionToken}` },
+  })
+  return response.status
+}
+
 /** Nouveau jeton à partir du jeton de rafraîchissement : { status, body } (sans lever d'erreur) */
 export async function refresh({ url, anonKey }, clientId, refreshToken) {
   const response = await fetch(`${url}/auth/v1/oauth/token`, {

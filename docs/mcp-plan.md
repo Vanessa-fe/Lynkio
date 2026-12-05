@@ -919,6 +919,35 @@ Aucun risque à la mise en ligne : sans serveur OAuth activé (O4), les métadon
   non annoncé. À vérifier en ligne après O4 : les adresses à la racine de `supabase.co`.
 - En ligne le 4/12 (code mis en ligne par Vanessa) : document et 401 vérifiés avec `curl` sur `filonea.fr` (cas 1 et 5).
 
+### Preuve en production du refus des jetons OAuth (validé le 5/12)
+
+Le test local d'O1 prouve le code ; il reste à prouver la configuration en ligne (version d'Auth, fonctions Edge
+déployées, middleware construit par Netlify, vrai émetteur). Script `scripts/oauth-prod-check.mjs`, lancé par
+Vanessa sur son Mac (le conteneur de Claude n'atteint pas la production), avec le **Compte Test** : si une garde
+manquait, les dégâts resteraient sur un compte jetable. Aucun test irréparable : la suppression vise une fiche
+témoin créée par le jeton, `delete-account` n'est pas appelée, le profil est « modifié » avec sa propre valeur.
+
+Choix (5/12) : l'accord est donné par la même API que les boutons de `/oauth/consent` (mot de passe du Compte Test
+demandé une fois), plutôt que dans le navigateur. Raison : il faut de toute façon une session témoin (pour prouver
+que le cookie fabriqué a le bon format) ; la page elle-même a été vérifiée en O5. Le script s'arrête au premier
+échec, puis retire l'accord et supprime la fiche témoin.
+
+| # | Action avec le jeton OAuth | Attendu |
+|---|---|---|
+| 1 | Lire le jeton | `client_id` présent ; affiche `aud`, `scope`, `resource` (piste 2) |
+| 2 | MCP `whoami` | Répond ; confirmation « Compte Test » demandée |
+| 3 | MCP `create_prospect` (fiche témoin datée) | Fiche créée |
+| 4 | REST : supprimer le témoin | 0 ligne, la fiche reste (vu par la session) |
+| 5 | REST : lire les 6 tables fermées | 200 et liste vide |
+| 6 | REST : modifier le profil ; ajouter une liste | 0 ligne ; 403 |
+| 7 | RPC `save_my_api_key`, `purge_my_inactive_prospects` | 403 |
+| 8 | Fonctions Edge `billing`, `sophie-chat`, `draft-message` | 403 `oauth_not_allowed` |
+| 9 | Cookie fabriqué sur `/dashboard` : session (témoin), puis jeton OAuth | Ouvert ; renvoi vers /login |
+| 10 | `PUT /auth/v1/user` (e-mail en `.invalid`) | 403 |
+| 11 | Retrait de l'accord (« Déconnecter »), puis `whoami` | Refusé |
+
+Si un cas échoue : diagnostic de la couche, correctif proposé, rien en production sans l'accord de Vanessa.
+
 ## Dette technique repérée (non corrigée sauf mention)
 
 - ~~Règle de doublons en 4 versions~~ : corrigé à l'étape 3 (3.1 à 3.4)

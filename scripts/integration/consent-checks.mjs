@@ -12,6 +12,7 @@ import {
   refresh,
   REDIRECT_URI,
   registerClient,
+  revoke,
   startAuthorization,
 } from './oauth.mjs'
 import { rest, sessionCookie } from './oauth-checks.mjs'
@@ -29,14 +30,6 @@ async function page(appUrl, path, cookie) {
 async function grants({ url, anonKey }, token) {
   const response = await fetch(`${url}/auth/v1/user/oauth/grants`, { headers: { apikey: anonKey, Authorization: `Bearer ${token}` } })
   return { status: response.status, body: await response.json().catch(() => null) }
-}
-
-async function revoke({ url, anonKey }, token, clientId) {
-  const response = await fetch(`${url}/auth/v1/user/oauth/grants?client_id=${clientId}`, {
-    method: 'DELETE',
-    headers: { apikey: anonKey, Authorization: `Bearer ${token}` },
-  })
-  return response.status
 }
 
 /** Compte prêt pour le tableau de bord (métier choisi, fin d'inscription faite) */
