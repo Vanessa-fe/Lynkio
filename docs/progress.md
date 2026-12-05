@@ -119,9 +119,18 @@ Chaque étape a été testée en vrai (en local puis en production) ; migrations
 
 ## Prochaine étape
 
-À décider avec Vanessa. Pistes notées : vérifier en production qu'un vrai jeton OAuth est refusé hors du MCP
-(base, fonctions Edge, cookie de l'app ; reste d'O1) ; regarder le contenu d'un vrai jeton OAuth (audience,
-`resource`) ; ouvrir le serveur aux utilisatrices (page d'aide « Connecter Claude ») ; la dette listée plus haut.
+À décider avec Vanessa. Pistes notées : regarder de plus près l'audience des jetons OAuth (voir ci-dessous) ;
+ouvrir le serveur aux utilisatrices (page d'aide « Connecter Claude ») ; la dette listée plus haut.
+
+**Preuve en production du refus des jetons OAuth (PR #248) : réussie le 5/12 vers 9 h 45**
+- `scripts/oauth-prod-check.mjs`, lancé par Vanessa sur le Compte Test : les 11 cas passent (MCP permis ; suppression,
+  tables fermées, RPC gardées, fonctions Edge, cookie de l'app, changement d'e-mail refusés ; « Déconnecter » coupe
+  le jeton). Fiche témoin supprimée par le script ; le client « Vérification Filonea (prod) » reste dans Supabase.
+- Choix : accord donné par l'API des boutons de `/oauth/consent` (mot de passe du Compte Test), pour avoir une
+  session témoin qui prouve que le cookie fabriqué est bien formé. `delete-account` non appelée en prod.
+- Contenu d'un vrai jeton (piste 2) : `aud = authenticated`, `scope = email`, pas de `resource`, `iss` = Auth Supabase.
+  Le jeton n'est donc pas lié à `https://filonea.fr/api/mcp` : sa limite vient du claim `client_id` (O1), pas de
+  l'audience. Risque faible (tout ce qui n'est pas MCP le refuse, prouvé ici), à revoir si Supabase ajoute `resource`.
 
 ## Détail des étapes du 4/12
 
