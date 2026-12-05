@@ -1041,6 +1041,9 @@ Tests : `npm run lint`, `npm run typecheck`, `npm run check`. Pas de `test:integ
 - Tests : `npm run check` 297/297, lint et typecheck OK. `next dev` dans le conteneur : cas 4 (200 sans connexion),
   5 et 10 (Tab jusqu'à « Copier », Entrée : adresse dans le presse-papiers, message « Adresse copiée »), 6 (sitemap),
   9 (375 px, aucun débordement). Cas 7, 8 et 12 en écran connecté : à regarder par Vanessa (pas de Supabase ici).
+- Écrans connectés (cas 7, 8) regardés par Vanessa en local : design validé, PR #249 fusionnée le 5/12 vers 10 h 15.
+- Cas 11 réussi le 5/12 vers 10 h 40 : Vanessa a suivi le guide en ligne dans claude.ai, sur son compte principal
+  (pas le Compte Test), et la connexion fonctionne sans autre aide.
 
 ## Dette technique repérée (non corrigée sauf mention)
 

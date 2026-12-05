@@ -119,9 +119,12 @@ Chaque étape a été testée en vrai (en local puis en production) ; migrations
 
 ## Prochaine étape
 
-**O6, ouvrir le connecteur aux utilisatrices (PR #249)** : guide public `/connecter-claude`, carte « Connecter
-Claude » dans Assistants connectés, encart dans Aide, phrase de confidentialité. Après la mise en ligne : suivre le
-guide dans claude.ai avec le Compte Test (cas 11), puis décider d'une annonce (e-mail, page d'accueil).
+**O6, connecteur ouvert aux utilisatrices (PR #249, en ligne le 5/12)** : guide public `/connecter-claude`, carte
+« Connecter Claude » dans Assistants connectés, encart dans Aide, section « Assistants IA connectés » de la politique
+de confidentialité (texte de Vanessa, avec les écritures ajoutées). Guide suivi par Vanessa dans claude.ai le 5/12
+vers 10 h 40 : ça fonctionne. La feuille de route MCP OAuth (O0 à O6) est terminée.
+Suite possible, au choix de Vanessa : annoncer le connecteur (e-mail Brevo, page d'accueil), suivre
+`mcp_guide_url_copied` et `mcp_tool_calls` dans PostHog, ou la dette listée plus haut.
 
 Avant O6 : Pistes notées : regarder de plus près l'audience des jetons OAuth (voir ci-dessous) ;
 ouvrir le serveur aux utilisatrices (page d'aide « Connecter Claude ») ; la dette listée plus haut.
