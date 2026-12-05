@@ -6,7 +6,7 @@ import { mcpClient } from '../mcp-client.mjs'
 import { oauthToken } from './oauth.mjs'
 import { prepareAccount } from './prepare.mjs'
 
-const OAUTH_REFUSED = 'oauth_not_allowed'
+export const OAUTH_REFUSED = 'oauth_not_allowed'
 
 /** Requête REST de la base locale avec un jeton : { status, body } */
 export async function rest({ url, anonKey }, token, path, { method = 'GET', body, prefer } = {}) {
@@ -30,8 +30,8 @@ export async function rest({ url, anonKey }, token, path, { method = 'GET', body
   return { status: response.status, body: parsed }
 }
 
-/** Appel d'une fonction Edge locale : { status, body } */
-async function edge({ url, anonKey }, token, name, body = {}) {
+/** Appel d'une fonction Edge (base locale, ou production pour scripts/oauth-prod-check.mjs) : { status, body } */
+export async function edge({ url, anonKey }, token, name, body = {}) {
   const response = await fetch(`${url}/functions/v1/${name}`, {
     method: 'POST',
     headers: { apikey: anonKey, Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
@@ -59,7 +59,7 @@ export function sessionCookie(apiUrl, accessToken) {
 }
 
 /** Le tableau de bord avec ce cookie : « login » (pas connecté) ou « connected » */
-async function openDashboard(appUrl, cookie) {
+export async function openDashboard(appUrl, cookie) {
   const response = await fetch(`${appUrl}/dashboard`, { headers: { Cookie: cookie }, redirect: 'manual' })
   const location = response.headers.get('location') ?? ''
   // Connecté : la page, ou la suite de l'inscription (/onboarding) pour un compte pas encore configuré
