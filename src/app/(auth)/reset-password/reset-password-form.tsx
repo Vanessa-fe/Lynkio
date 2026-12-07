@@ -91,7 +91,8 @@ export function ResetPasswordForm({ linkExpired = false }: { linkExpired?: boole
           Entrez votre email pour recevoir un lien de réinitialisation
         </CardDescription>
       </CardHeader>
-      <form onSubmit={handleSubmit(onSubmit)}>
+      {/* POST : envoyé avant le chargement du JS, le formulaire ne met pas les champs dans l’adresse (GET par défaut) */}
+      <form method="post" onSubmit={handleSubmit(onSubmit)}>
         <CardContent className="space-y-4">
           {error && (
             <div className="p-3 text-sm text-destructive bg-destructive/10 rounded-md">

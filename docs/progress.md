@@ -119,6 +119,16 @@ Chaque étape a été testée en vrai (en local puis en production) ; migrations
 
 ## Prochaine étape
 
+**Chantier A (7/12) : formulaires d'authentification en POST + `npm audit fix`** (plan :
+[plan-securite-connexion.md](plan-securite-connexion.md), validé par Vanessa le 7/12)
+- Fait : `method="post"` sur connexion, inscription, mot de passe oublié et nouveau mot de passe ; `npm audit fix`
+  (lock seulement, 10 alertes → 0). Sans JS, les 3 pages testables en local (Playwright) envoient un POST, rien dans
+  l'adresse, page réaffichée (200) ; avec JS, la validation reste côté client. Lint, typecheck, check, build OK.
+- Décision : pas de connexion sans JavaScript (server action) ni de bouton bloqué avant hydratation, on ferme la
+  fuite avec un attribut. `/update-password` vérifié par le code seulement (redirige sans session en local).
+- Reste : `npm run test:integration` sur le Mac de Vanessa (`ws` a bougé), fusion, mise en ligne, puis connexion du
+  Compte Test et `$pageview` PostHog (cas 5 et 9). Ensuite : chantier B (tests d'intégration sur GitHub Actions).
+
 **O6, connecteur ouvert aux utilisatrices (PR #249, en ligne le 5/12)** : guide public `/connecter-assistant-ia` (générique
 depuis la PR #251, ancienne adresse `/connecter-claude` redirigée), carte « Connecter un assistant IA »
 dans Assistants connectés, encart dans Aide, section « Assistants IA connectés » de la politique
