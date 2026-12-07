@@ -44,6 +44,17 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Mêmes versions que la production (sur un Mac lié par `supabase link`, la CLI les lit dans supabase/.temp/).
+      # Sans elles, la CLI prend ses versions par défaut : Auth v2.193.0 laisse un jeton OAuth changer l'e-mail,
+      # alors que la production le refuse. À mettre à jour quand Supabase met la production à jour
+      # (comparer avec `cat supabase/.temp/*-version` sur le Mac). Relevé le 7/12/2026.
+      - name: Versions Supabase de la production
+        run: |
+          mkdir -p supabase/.temp
+          echo v2.199.0 > supabase/.temp/gotrue-version
+          echo 17.6.1.155 > supabase/.temp/postgres-version
+          echo v14.5 > supabase/.temp/rest-version
+          echo v1.77.5 > supabase/.temp/storage-version
       # Le script démarre lui-même la base locale (supabase start), la remet à zéro et lance next dev
       - run: npm run test:integration
       # Pour comprendre un échec sans relancer sur un Mac : état de la base et fin des journaux des conteneurs
