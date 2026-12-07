@@ -1,0 +1,69 @@
+# Contrôles de chaque PR (plan : docs/plan-ci-integration.md).
+# Tout tourne sur la machine de GitHub et sa base Supabase locale (Docker) : aucun secret, aucun lien avec la production.
+name: Tests
+
+on:
+  pull_request:
+    branches: [main]
+  # Bouton « Run workflow » dans l'onglet Actions
+  workflow_dispatch:
+
+# Lecture seule : le workflow ne peut rien écrire dans le dépôt
+permissions:
+  contents: read
+
+# Un nouveau push sur la même PR annule le test en cours, devenu inutile
+concurrency:
+  group: tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Lint, types et tests unitaires
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run check
+
+  integration:
+    name: Tests d'intégration (Supabase local)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Mêmes versions que la production (sur un Mac lié par `supabase link`, la CLI les lit dans supabase/.temp/).
+      # Sans elles, la CLI prend ses versions par défaut : Auth v2.193.0 laisse un jeton OAuth changer l'e-mail,
+      # alors que la production le refuse. À mettre à jour quand Supabase met la production à jour
+      # (comparer avec `cat supabase/.temp/*-version` sur le Mac). Relevé le 7/12/2026.
+      - name: Versions Supabase de la production
+        run: |
+          mkdir -p supabase/.temp
+          echo v2.199.0 > supabase/.temp/gotrue-version
+          echo 17.6.1.155 > supabase/.temp/postgres-version
+          echo v14.5 > supabase/.temp/rest-version
+          echo v1.77.5 > supabase/.temp/storage-version
+      # Le script démarre lui-même la base locale (supabase start), la remet à zéro et lance next dev
+      - run: npm run test:integration
+      # Pour comprendre un échec sans relancer sur un Mac : état de la base et fin des journaux des conteneurs
+      - name: Journaux en cas d'échec
+        if: failure()
+        run: |
+          npx supabase status || true
+          for c in $(docker ps -a --filter name=supabase_ --format '{{.Names}}'); do
+            echo "::group::$c"
+            docker logs --tail 80 "$c" 2>&1 || true
+            echo "::endgroup::"
+          done
