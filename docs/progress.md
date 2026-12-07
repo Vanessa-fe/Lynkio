@@ -110,8 +110,7 @@ Chaque étape a été testée en vrai (en local puis en production) ; migrations
 
 - **Temps ajouté par le contrôle d'un appel** : contrôle en un aller-retour (#231, 00110 appliquée). Mesuré en production le 4/12. Les régions de Netlify sont payantes :
   pas de changement pour l'instant ; Vanessa envisage plus tard un VPS (Next près de Supabase, à Londres).
-- Faire tourner `npm run test:integration` sur GitHub Actions à chaque PR ; y passer aussi les tests SQL
-  (`cron_secret.sql` à adapter).
+- Passer aussi dans la CI les 10 autres tests SQL de `supabase/tests/` (`cron_secret.sql` à adapter, il lit le Vault).
 - Sophie calcule encore ses heures avec Paris écrit en dur : la faire passer par l'horloge du compte.
 - « Dernier échange » d'une fiche avancé par les événements de Filonea, et pas recalculé après une suppression.
 - Compte de test B créé en production le 4/12 : à garder ou à supprimer (décision de Vanessa).
@@ -126,9 +125,19 @@ Chaque étape a été testée en vrai (en local puis en production) ; migrations
   l'adresse, page réaffichée (200) ; avec JS, la validation reste côté client. Lint, typecheck, check, build OK.
 - Décision : pas de connexion sans JavaScript (server action) ni de bouton bloqué avant hydratation, on ferme la
   fuite avec un attribut. `/update-password` vérifié par le code seulement (redirige sans session en local).
-- Tests d'intégration OK sur le Mac de Vanessa le 7/12 ; PR #254 fusionnée le 7/12 vers 10 h 30. Reste : mise en
-  ligne par Vanessa, puis connexion du
-  Compte Test et `$pageview` PostHog (cas 5 et 9). Ensuite : chantier B (tests d'intégration sur GitHub Actions).
+- Tests d'intégration OK sur le Mac de Vanessa ; PR #254 fusionnée et mise en ligne par Vanessa le 7/12 vers 10 h 45 ;
+  connexion du Compte Test OK. PostHog : aucun événement tant que la bannière cookies n'est pas acceptée
+  (`opt_out_capturing_by_default`), donc cas 9 non observable sans visiteur qui accepte.
+
+**Chantier B (7/12) : contrôles de chaque PR sur GitHub Actions** (plan : [plan-ci-integration.md](plan-ci-integration.md),
+validé avec lint/typecheck/check en plus ; PR #255)
+- `.github/workflows/integration.yml`, deux jobs à chaque PR vers `main` (et bouton « Run workflow ») : lint +
+  typecheck + `npm run check` (~1 min) ; `npm run test:integration` sur Supabase local (~3 min 20). Lecture seule,
+  aucun secret, annulation du test précédent à chaque push.
+- Trouvé au premier passage : sans `supabase link`, la CLI prend Auth v2.193.0, qui laisse un jeton OAuth changer
+  l'e-mail (200). Le Mac, lié à la prod, prenait v2.199.0. Décision : le workflow écrit les versions de la prod dans
+  `supabase/.temp/` (relevées le 7/12). **À mettre à jour quand Supabase met la prod à jour** (`cat supabase/.temp/*-version`).
+- Prochaine étape possible : rendre le check obligatoire avant fusion (réglage GitHub, Vanessa).
 
 **O6, connecteur ouvert aux utilisatrices (PR #249, en ligne le 5/12)** : guide public `/connecter-assistant-ia` (générique
 depuis la PR #251, ancienne adresse `/connecter-claude` redirigée), carte « Connecter un assistant IA »
