@@ -65,3 +65,15 @@ Aucun changement dans `scripts/integration/` si tout passe du premier coup. Si u
 2. Une PR : le workflow (+ correctifs de script si besoin). Cas 1 à 7 vérifiés sur GitHub par moi.
 3. Fusion par moi quand c'est vert (rien à mettre en ligne : le workflow ne touche pas le site).
 4. Ensuite, si tu veux : le rendre obligatoire avant fusion (réglage GitHub, toi).
+
+## Résultats (7/12)
+
+| # | Résultat |
+|---|---|
+| 1, 2 | Vert au 2e passage, mêmes lignes « OK » que sur le Mac. Le 1er passage était rouge sur le changement d'e-mail par jeton OAuth : version d'Auth par défaut de la CLI, corrigé en fixant les versions de la prod |
+| 3 | Couvert par ce 1er passage : rouge, journaux des conteneurs affichés |
+| 4 | Deux pushs rapprochés : le premier test annulé (voir l'onglet Actions de la PR #255) |
+| 5 | Seulement possible après fusion (GitHub n'affiche le bouton que pour un workflow présent sur `main`) |
+| 6 | Contrôles rapides ~1 min ; intégration ~3 min 20 |
+| 7 | Pas de `secrets.`, `permissions: contents: read` |
+| 8 | Sans objet : script non modifié |
