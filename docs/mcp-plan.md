@@ -1079,7 +1079,7 @@ Tests : `npm run lint`, `npm run typecheck`, `npm run check`. Pas de `test:integ
 - Entrée ou sortie du suivi : la démarche puis la note de chronologie, en deux écritures. Si la note échoue, la
   démarche est enregistrée sans elle (échec journalisé). Même option que pour les dirigeants : une fonction SQL
   additive si on veut le tout ou rien
-- Formulaire de connexion sans `method="post"` : envoyé avant le chargement du JavaScript (réseau lent, page qui
+- (Corrigé le 7/12, chantier A) Formulaire de connexion sans `method="post"` : envoyé avant le chargement du JavaScript (réseau lent, page qui
   plante), il part en GET avec l'e-mail et le mot de passe dans l'adresse (vu en local le 4/12, étape O2)
 - Formulaire d'entreprise : « Commencer à prospecter » décoché avec une étape autre que celle d'arrivée → la
   fiche est quand même en démarche (trigger `engage_on_stage`, règle voulue). L'écran ne le signale pas

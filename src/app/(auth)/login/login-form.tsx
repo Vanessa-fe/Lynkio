@@ -82,7 +82,8 @@ export function LoginForm({
             : 'Connectez-vous à votre compte pour accéder à votre CRM'}
         </CardDescription>
       </CardHeader>
-      <form onSubmit={handleSubmit(onSubmit)}>
+      {/* POST : envoyé avant le chargement du JS, le formulaire ne met pas les champs dans l’adresse (GET par défaut) */}
+      <form method="post" onSubmit={handleSubmit(onSubmit)}>
         <CardContent className="space-y-4">
           {accountDeleted && !error && (
             <div role="status" className="p-3 text-sm text-emerald-800 bg-emerald-50 rounded-md dark:text-emerald-200 dark:bg-emerald-950/40">
