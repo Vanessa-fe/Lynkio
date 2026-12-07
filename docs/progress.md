@@ -126,7 +126,8 @@ Chaque étape a été testée en vrai (en local puis en production) ; migrations
   l'adresse, page réaffichée (200) ; avec JS, la validation reste côté client. Lint, typecheck, check, build OK.
 - Décision : pas de connexion sans JavaScript (server action) ni de bouton bloqué avant hydratation, on ferme la
   fuite avec un attribut. `/update-password` vérifié par le code seulement (redirige sans session en local).
-- Reste : `npm run test:integration` sur le Mac de Vanessa (`ws` a bougé), fusion, mise en ligne, puis connexion du
+- Tests d'intégration OK sur le Mac de Vanessa le 7/12 ; PR #254 fusionnée le 7/12 vers 10 h 30. Reste : mise en
+  ligne par Vanessa, puis connexion du
   Compte Test et `$pageview` PostHog (cas 5 et 9). Ensuite : chantier B (tests d'intégration sur GitHub Actions).
 
 **O6, connecteur ouvert aux utilisatrices (PR #249, en ligne le 5/12)** : guide public `/connecter-assistant-ia` (générique
