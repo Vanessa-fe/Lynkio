@@ -1,5 +1,5 @@
 -- =====================================================================
--- Tests : codes d'essai à usage unique (migration 00113, plan docs/plan-codes-essai.md)
+-- Tests : codes d'essai à usage unique (migrations 00113 et 00114, plan docs/plan-codes-essai.md)
 -- =====================================================================
 --
 -- Tout se passe dans une transaction ANNULÉE à la fin (ROLLBACK). Lancé par npm run test:integration (base
@@ -152,6 +152,16 @@ BEGIN
   IF v_result->>'reason' <> 'ok' OR (v_result->>'trial_ends_at')::timestamptz < now() + interval '59 days' THEN
     RAISE EXCEPTION 'ÉCHEC essai raccourci : %', v_result;
   END IF;
+
+  -- 11 bis. Assistant connecté par OAuth (serveur MCP, 00114) : ni vérification ni utilisation d'un code
+  PERFORM set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-00000000c0d7","role":"authenticated","client_id":"assistant-test"}', true);
+  IF public.trial_code_available('FILO-TEST-CCCC') THEN RAISE EXCEPTION 'ÉCHEC 11 bis : code vu par un jeton OAuth'; END IF;
+  BEGIN
+    PERFORM public.redeem_trial_code('FILO-TEST-CCCC');
+    RAISE EXCEPTION 'ÉCHEC 11 bis : code utilisé par un jeton OAuth';
+  EXCEPTION WHEN insufficient_privilege THEN NULL;
+  END;
+  PERFORM set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-00000000c0d9","role":"authenticated"}', true);
 
   -- 11. Un compte connecté ne génère pas de codes et n'en applique pas pour quelqu'un d'autre
   BEGIN

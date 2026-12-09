@@ -129,6 +129,9 @@ par Vanessa le 9/12 ; PR #256)
 - Lien à envoyer : `https://filonea.fr/signup?code=FILO-XXXX-XXXX`. **Prérequis** : inscriptions ouvertes
   (`NEXT_PUBLIC_SIGNUPS_OPEN=true` dans Netlify + « Allow new users to sign up » dans Supabase).
 - Tests : `supabase/tests/trial_codes.sql` (dans `npm run test:integration`), `trial-codes.check.ts`.
+- Correctif 00114 (PR suivante) : 00113 oubliait la règle OAuth de 00111 (CI rouge après la fusion de #256, cas C1/C2) ;
+  ajout de `oauth_denied` sur `trial_codes` et de la garde `is_oauth_client()` dans les deux fonctions appelables.
+  **Ne pas mettre en ligne #256 sans 00114.**
 - Reste : mise en ligne (OK de Vanessa), génération des 50 codes
   (`select * from generate_trial_codes('testeuses-2026-12', 50, 30, '2027-01-31');`), cas 14 en vrai avec une
   adresse jetable. Ensuite : offre de lancement 1 an pour la cohorte (coupon Stripe 12 mois au checkout).
