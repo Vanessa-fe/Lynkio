@@ -16,7 +16,7 @@
 //   5 ter. compte D et un VRAI jeton OAuth du serveur OAuth local (étape O1) : outils MCP permis, tout le reste
 //      refusé (base, fonctions Edge locales, cookie de l'app, API Auth) ; puis supabase/tests/oauth_hardening.sql ;
 //   5 quater. comptes E et F (étape O2) : page /oauth/consent, Assistants connectés, déconnexion immédiate (00112) ;
-//      puis supabase/tests/mcp_call_gate.sql et mcp_session_active.sql ;
+//      puis supabase/tests/mcp_call_gate.sql et mcp_session_active.sql ; puis supabase/tests/trial_codes.sql ;
 //   6. arrêt de Next. Code de sortie 0 si tout passe. La base locale reste démarrée (npx supabase stop pour l'arrêter).
 //
 // Prérequis : Docker Desktop démarré ; aucun autre « next dev » dans ce dossier ; ports 3100 et 54321-54324 libres.
@@ -160,9 +160,10 @@ async function main() {
     const consent = await checkConsent(local, { mcpUrl: MCP_URL, appUrl: `http://localhost:${PORT}`, appApiUrl: apiUrl })
     const gateSql = runSqlTest('supabase/tests/mcp_call_gate.sql', 'Contrôle MCP : tous les tests passent')
     const sessionSql = runSqlTest('supabase/tests/mcp_session_active.sql', 'Session MCP : tous les tests passent')
+    const trialCodesSql = runSqlTest('supabase/tests/trial_codes.sql', "Codes d'essai : tous les tests passent")
     const metadata = await checkResourceMetadata(local, { mcpUrl: MCP_URL, appUrl: `http://localhost:${PORT}`, appApiUrl: apiUrl })
 
-    const ok = isolation.ok && logProblems.length === 0 && inactive && oauth && oauthSql && consent && gateSql && sessionSql && metadata
+    const ok = isolation.ok && logProblems.length === 0 && inactive && oauth && oauthSql && consent && gateSql && sessionSql && trialCodesSql && metadata
     console.log(ok ? '\nTests d’intégration : OK' : '\nTests d’intégration : ÉCHEC')
     process.exitCode = ok ? 0 : 1
   } catch (error) {

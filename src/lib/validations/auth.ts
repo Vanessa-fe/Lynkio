@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { INVALID_TRIAL_CODE_MESSAGE, isTrialCodeFormat } from '@/lib/trial-codes'
 
 /**
  * Schémas de validation pour l'authentification
@@ -36,6 +37,12 @@ export const signupSchema = z.object({
   marketingOptIn: z.boolean().optional(),
   // Piège à robots : champ caché qu'une personne laisse toujours vide
   website: z.string().max(200).optional(),
+  // Code d'essai (campagne testeuses) : facultatif ; sa validité réelle est vérifiée en base
+  trialCode: z
+    .string()
+    .max(40)
+    .optional()
+    .refine((code) => !code?.trim() || isTrialCodeFormat(code), INVALID_TRIAL_CODE_MESSAGE),
 }).refine((data) => data.password === data.confirmPassword, {
   message: 'Les mots de passe ne correspondent pas',
   path: ['confirmPassword'],

@@ -4,7 +4,17 @@ import { headers } from 'next/headers'
 import { FunctionsHttpError } from '@supabase/supabase-js'
 import { createClient } from '@/lib/supabase/server'
 import { getAuthUser } from '@/lib/supabase/auth'
-import { captureServerError } from '@/lib/posthog-server'
+import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
+import { captureServerError, captureServerEvent } from '@/lib/posthog-server'
+import { syncBrevoContact } from '@/lib/brevo'
+import {
+  INVALID_TRIAL_CODE_MESSAGE,
+  REDEEM_ERROR_MESSAGES,
+  isTrialCodeFormat,
+  normalizeTrialCode,
+  type RedeemReason,
+} from '@/lib/trial-codes'
 
 type BillingResult = { url?: string; error?: string }
 
@@ -56,4 +66,33 @@ export async function openBillingPortal(): Promise<BillingResult> {
 /** Recopie l'abonnement depuis Stripe, au retour de la page de paiement (avant la notification de Stripe) */
 export async function syncBilling(): Promise<void> {
   await callBilling({ action: 'sync' })
+}
+
+type RedeemResult = { trialEndsAt?: string; error?: string }
+
+/**
+ * Rattrapage depuis la page Abonnement : applique un code d'essai au compte connecté (inscription faite sans le
+ * lien). La base fait le calcul (inscription + N jours) et refuse ce qui ne va pas (migration 00113).
+ */
+export async function redeemTrialCode(input: string): Promise<RedeemResult> {
+  const parsed = z.string().max(40).refine(isTrialCodeFormat).safeParse(input)
+  if (!parsed.success) return { error: INVALID_TRIAL_CODE_MESSAGE }
+
+  const user = await getAuthUser()
+  if (!user) return { error: 'Vous devez être connecté' }
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc('redeem_trial_code', { p_code: normalizeTrialCode(parsed.data) })
+  if (error || !data) {
+    captureServerError(error ?? new Error('redeem_trial_code: réponse vide'), user.id, { action: 'redeem_trial_code' })
+    return { error: 'Impossible d’activer le code pour le moment : réessayez dans un instant.' }
+  }
+
+  const result = data as { reason: RedeemReason; trial_ends_at?: string }
+  if (result.reason !== 'ok') return { error: REDEEM_ERROR_MESSAGES[result.reason] ?? INVALID_TRIAL_CODE_MESSAGE }
+
+  // La fiche Brevo existe déjà (adresse confirmée) : sans ça, l'e-mail « votre essai se termine » partirait au 14e jour
+  syncBrevoContact(supabase, user.id)
+  captureServerEvent(user.id, 'trial_code_redeemed', { source: 'billing_page' })
+  revalidatePath('/', 'layout')
+  return { trialEndsAt: result.trial_ends_at }
 }

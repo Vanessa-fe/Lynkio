@@ -1,6 +1,6 @@
 # Plan : codes d'essai à usage unique (campagne testeuses)
 
-Statut : **à valider par Vanessa** (v2 du 9/12/2026). Rien n'est codé avant son OK.
+Statut : **validé par Vanessa le 9/12/2026 (v2)**, codé dans la PR #256.
 
 v2 : les 30 jours **remplacent** les 14 jours et partent **de l'inscription** (demande de Vanessa) ; le code se
 saisit donc dans le formulaire d'inscription.
