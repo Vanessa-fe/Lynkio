@@ -125,3 +125,20 @@ génères les vrais codes dans l'éditeur SQL.
 Offre de lancement pendant 1 an pour la cohorte : coupon Stripe « prix de lancement, durée 12 mois »
 appliqué automatiquement au checkout (fonction `billing`) si le compte a un code de la campagne
 `testeuses-2026-12`.
+
+## Ajout du 9/12 : script de génération et plafond par campagne (migration 00115)
+
+Demande de Vanessa : un script plutôt que la requête à la main, et jamais plus de 50 codes.
+
+- Table `trial_campaigns` (nom, `max_codes`, durée, date limite), RLS + `oauth_denied`. `testeuses-2026-12` y est
+  déclarée : 50 codes, 30 jours, utilisables jusqu'au 31 janvier 2027 inclus (heure de Paris).
+- Trigger `BEFORE INSERT ON trial_codes` : refuse un code au-delà du plafond, ou d'une campagne non déclarée,
+  même inséré à la main. La ligne de la campagne est verrouillée (`FOR UPDATE`) : deux générations simultanées
+  ne peuvent pas dépasser le plafond à elles deux.
+- `generate_trial_codes(campagne)` remplace la version de 00113 : complète jusqu'au plafond et renvoie tous les
+  codes. Relancée, elle ne crée rien et redonne les mêmes codes.
+- `node scripts/generer-codes-essai.mjs testeuses-2026-12` (ou `npm run codes:essai -- testeuses-2026-12`) :
+  passe par la CLI Supabase liée (aucune clé à taper), écrit `codes-essai/testeuses-2026-12.csv` (code, déjà
+  utilisé, lien d'inscription), dossier ignoré par Git.
+- Tests ajoutés : 15 (relance = mêmes codes), 16 (51e code refusé), 16 bis (campagne complétée en partie),
+  17 (campagne inconnue refusée).
