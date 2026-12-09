@@ -10,9 +10,11 @@ import {
 import { SIGNUPS_CLOSED_MESSAGE, SIGNUPS_OPEN } from '@/lib/constants/signup'
 import { SignupForm } from './signup-form'
 
-export default function SignupPage() {
+// ?code= : lien personnel d'une testeuse, qui pré-remplit son code d'essai (campagne testeuses, migration 00113)
+export default async function SignupPage({ searchParams }: { searchParams: Promise<{ code?: string | string[] }> }) {
   if (SIGNUPS_OPEN) {
-    return <SignupForm />
+    const { code } = await searchParams
+    return <SignupForm defaultTrialCode={typeof code === 'string' ? code.slice(0, 40) : undefined} />
   }
 
   return (

@@ -19,8 +19,10 @@ import {
 } from '@/components/ui/card'
 import { isNavigationError } from '@/lib/utils/navigation-error'
 
-export function SignupForm() {
+export function SignupForm({ defaultTrialCode }: { defaultTrialCode?: string }) {
   const [error, setError] = useState<string | null>(null)
+  // Champ replié par défaut, ouvert d'office quand le lien apporte un code
+  const [showTrialCode, setShowTrialCode] = useState(Boolean(defaultTrialCode))
   const [success, setSuccess] = useState(false)
   const [isLoading, setIsLoading] = useState(false)
 
@@ -30,6 +32,7 @@ export function SignupForm() {
     formState: { errors },
   } = useForm<SignupInput>({
     resolver: zodResolver(signupSchema),
+    defaultValues: { trialCode: defaultTrialCode ?? '' },
   })
 
   const onSubmit = async (data: SignupInput) => {
@@ -152,6 +155,34 @@ export function SignupForm() {
               </p>
             )}
           </div>
+
+          {showTrialCode ? (
+            <div className="space-y-2">
+              <Label htmlFor="trialCode">Code d&apos;essai</Label>
+              <Input
+                id="trialCode"
+                placeholder="FILO-XXXX-XXXX"
+                autoComplete="off"
+                autoCapitalize="characters"
+                spellCheck={false}
+                disabled={isLoading}
+                {...register('trialCode')}
+              />
+              {errors.trialCode ? (
+                <p className="text-sm text-destructive">{errors.trialCode.message}</p>
+              ) : (
+                <p className="text-xs text-muted-foreground">Votre essai gratuit de l&apos;offre Pro passe à la durée offerte par le code.</p>
+              )}
+            </div>
+          ) : (
+            <button
+              type="button"
+              className="text-sm text-primary hover:underline"
+              onClick={() => setShowTrialCode(true)}
+            >
+              J&apos;ai un code d&apos;essai
+            </button>
+          )}
 
           {/* Accord marketing : jamais coché d'office ; les e-mails liés à l'essai et au compte partent sans */}
           <label className="flex cursor-pointer items-start gap-2 text-sm text-muted-foreground">

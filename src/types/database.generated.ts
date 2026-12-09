@@ -2500,6 +2500,7 @@ export type Database = {
         Args: { p_trigger: string; p_user_id: string }
         Returns: number
       }
+      redeem_trial_code: { Args: { p_code: string }; Returns: Json }
       read_user_api_key: {
         Args: { p_provider: string; p_user_id: string }
         Returns: {
@@ -2586,6 +2587,7 @@ export type Database = {
         Args: { p_company_id: string }
         Returns: undefined
       }
+      trial_code_available: { Args: { p_code: string }; Returns: boolean }
       user_profession: { Args: { p_user_id: string }; Returns: string }
       website_domain_of: { Args: { p_website: string }; Returns: string }
     }

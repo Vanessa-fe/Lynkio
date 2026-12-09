@@ -8,6 +8,7 @@ import { SIGNUPS_CLOSED_MESSAGE, SIGNUPS_OPEN } from '@/lib/constants/signup'
 import { SITE_URL, toOrigin } from '@/lib/site'
 import { captureServerError, captureServerEvent } from '@/lib/posthog-server'
 import { notifySignup, syncBrevoContact } from '@/lib/brevo'
+import { INVALID_TRIAL_CODE_MESSAGE, normalizeTrialCode } from '@/lib/trial-codes'
 import {
   loginSchema,
   signupSchema,
@@ -125,13 +126,23 @@ export async function signup(data: SignupInput): Promise<ActionResult> {
 
     const supabase = await createClient()
 
+    // Code d'essai : vérifié avant de créer le compte, pour le dire tout de suite plutôt que d'inscrire la
+    // personne avec 14 jours sans prévenir. La base l'applique ensuite elle-même (trigger de la migration 00113).
+    const trialCode = validated.trialCode?.trim() ? normalizeTrialCode(validated.trialCode) : undefined
+    if (trialCode) {
+      const { data: available, error: codeError } = await supabase.rpc('trial_code_available', { p_code: trialCode })
+      if (codeError) throw codeError
+      if (!available) return { success: false, error: INVALID_TRIAL_CODE_MESSAGE }
+    }
+
     const { data: authData, error } = await supabase.auth.signUp({
       email: validated.email,
       password: validated.password,
       options: {
         emailRedirectTo: `${await requestOrigin()}/auth/callback`,
-        // Accord marketing, recopié dans Brevo (OPT_IN) à la confirmation de l'adresse
-        data: { marketing_opt_in: validated.marketingOptIn === true },
+        // Accord marketing, recopié dans Brevo (OPT_IN) à la confirmation de l'adresse.
+        // trial_code : lu par la base à la création de la ligne billing (essai compté depuis l'inscription)
+        data: { marketing_opt_in: validated.marketingOptIn === true, ...(trialCode ? { trial_code: trialCode } : {}) },
       },
     })
 
@@ -158,7 +169,10 @@ export async function signup(data: SignupInput): Promise<ActionResult> {
     // Adresse déjà inscrite : Supabase répond comme pour un nouveau compte, mais sans identité.
     // Ce n'est pas une inscription.
     if (authData.user.identities?.length !== 0) {
-      captureServerEvent(authData.user.id, 'user_signed_up', { email_confirmation_required: !authData.session })
+      captureServerEvent(authData.user.id, 'user_signed_up', {
+        email_confirmation_required: !authData.session,
+        with_trial_code: Boolean(trialCode),
+      })
       notifySignup({ email: validated.email, confirmationRequired: !authData.session })
       // Adresse à confirmer : l'ajout à la liste se fait au clic sur le lien (/auth/confirm)
       if (authData.session) syncBrevoContact(supabase, authData.user.id, { withOptIn: true })

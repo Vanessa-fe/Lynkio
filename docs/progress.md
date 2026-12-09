@@ -118,6 +118,23 @@ Chaque étape a été testée en vrai (en local puis en production) ; migrations
 
 ## Prochaine étape
 
+**Codes d'essai pour la campagne testeuses (9/12)** (plan : [plan-codes-essai.md](plan-codes-essai.md), validé v2
+par Vanessa le 9/12 ; PR #256)
+- Migration additive `00113_trial_codes.sql` : table `trial_codes` (RLS sans policy), code appliqué par la base à la
+  création de la ligne `billing` (lu dans `raw_user_meta_data.trial_code`), `trial_code_available` (formulaire),
+  `redeem_trial_code` (rattrapage page Abonnement), `generate_trial_codes` (service_role, éditeur SQL).
+- Décisions : 30 jours **depuis l'inscription, à la place des 14** (demande de Vanessa) ; pas de code promo Stripe
+  (l'essai ne passe pas par Stripe) ; cohorte = `trial_codes.campaign` (pour l'offre de lancement d'un an) ;
+  `redeemed_at` fait foi pour « consommé » (un compte supprimé ne libère pas son code).
+- Lien à envoyer : `https://filonea.fr/signup?code=FILO-XXXX-XXXX`. **Prérequis** : inscriptions ouvertes
+  (`NEXT_PUBLIC_SIGNUPS_OPEN=true` dans Netlify + « Allow new users to sign up » dans Supabase).
+- Tests : `supabase/tests/trial_codes.sql` (dans `npm run test:integration`), `trial-codes.check.ts`.
+- Reste : mise en ligne (OK de Vanessa), génération des 50 codes
+  (`select * from generate_trial_codes('testeuses-2026-12', 50, 30, '2027-01-31');`), cas 14 en vrai avec une
+  adresse jetable. Ensuite : offre de lancement 1 an pour la cohorte (coupon Stripe 12 mois au checkout).
+- Types : seules `redeem_trial_code` et `trial_code_available` ajoutées à la main dans `database.generated.ts`
+  (pas de Docker ici) ; `npm run supabase:generate-types` après la mise en ligne complétera le reste.
+
 **Chantier A (7/12) : formulaires d'authentification en POST + `npm audit fix`** (plan :
 [plan-securite-connexion.md](plan-securite-connexion.md), validé par Vanessa le 7/12)
 - Fait : `method="post"` sur connexion, inscription, mot de passe oublié et nouveau mot de passe ; `npm audit fix`

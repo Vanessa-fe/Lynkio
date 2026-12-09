@@ -9,6 +9,7 @@ import { LogoutButton } from '@/components/layout/logout-button'
 import { DeleteAccount } from '@/components/settings/delete-account'
 import { PlanPicker } from '@/components/billing/plan-picker'
 import { ManageSubscriptionButton } from '@/components/billing/manage-subscription-button'
+import { TrialCodeForm } from '@/components/billing/trial-code-form'
 import { getAuthUser } from '@/lib/supabase/auth'
 import { getBilling } from '@/lib/queries/billing'
 import { syncBilling } from '@/lib/actions/billing'
@@ -22,11 +23,16 @@ const longDate = (iso: string) =>
   )
 
 // Page hors du tableau de bord : elle reste ouverte quand l'essai est terminé
-export default async function BillingPage({ searchParams }: { searchParams: Promise<{ paiement?: string; maj?: string }> }) {
+export default async function BillingPage({ searchParams }: { searchParams: Promise<{ paiement?: string; maj?: string; code?: string }> }) {
+  const { paiement, maj, code } = await searchParams
+  // Lien personnel d'une testeuse (?code=) : il doit survivre au passage par la connexion
+  const trialCode = typeof code === 'string' ? code.slice(0, 40) : undefined
   const user = await getAuthUser()
-  if (!user) redirect('/login?redirect=/billing')
+  if (!user) {
+    const back = trialCode ? `/billing?code=${encodeURIComponent(trialCode)}` : '/billing'
+    redirect(`/login?redirect=${encodeURIComponent(back)}`)
+  }
 
-  const { paiement, maj } = await searchParams
   // Retour de Stripe (paiement ou espace client) : on recopie l'abonnement sans attendre sa notification
   if (paiement === 'ok' || maj === '1') await syncBilling()
 
@@ -156,6 +162,8 @@ export default async function BillingPage({ searchParams }: { searchParams: Prom
             </CardHeader>
           </Card>
         )}
+
+        {!subscribed && access.kind !== 'exempt' && <TrialCodeForm defaultCode={trialCode} />}
 
         {!subscribed && access.kind !== 'exempt' && (
           <section aria-labelledby="offres" className="space-y-4">
