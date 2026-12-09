@@ -7,10 +7,11 @@
 //   à taper ni à enregistrer.
 // - Le plafond (50 pour testeuses-2026-12) est appliqué par la base (migration 00115) : relancer le script ne crée
 //   aucun code de plus, il redonne les mêmes. Une nouvelle campagne se déclare d'abord dans trial_campaigns.
-// - Le CSV (code, déjà utilisé, lien d'inscription) est écrit dans codes-essai/, ignoré par Git : ces codes
-//   donnent un mois de Pro, ils ne doivent pas finir dans le dépôt.
+// - Le CSV (code, déjà utilisé, lien d'inscription, envoyé à) est écrit dans codes-essai/, ignoré par Git : ces
+//   codes donnent un mois de Pro, ils ne doivent pas finir dans le dépôt. La colonne « envoye_a » est à remplir à
+//   la main au fil des envois ; relancer le script la garde (seule « deja_utilise » est mise à jour).
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -68,8 +69,54 @@ if (!codes) {
   process.exit(1)
 }
 
-const lines = ['code,deja_utilise,lien_inscription', ...codes.map((c) => `${c.code},${c.redeemed ? 'oui' : 'non'},${SIGNUP_URL}${c.code}`)]
+/** Lecture d'un CSV simple (guillemets possibles, comme en écrit un tableur) */
+function parseCsv(text) {
+  const rows = []
+  let row = []
+  let field = ''
+  let quoted = false
+  for (let i = 0; i < text.length; i++) {
+    const char = text[i]
+    if (quoted) {
+      if (char === '"' && text[i + 1] === '"') {
+        field += '"'
+        i++
+      } else if (char === '"') quoted = false
+      else field += char
+    } else if (char === '"') quoted = true
+    else if (char === ',' || char === ';') {
+      row.push(field)
+      field = ''
+    } else if (char === '\n' || char === '\r') {
+      if (char === '\r' && text[i + 1] === '\n') i++
+      row.push(field)
+      rows.push(row)
+      row = []
+      field = ''
+    } else field += char
+  }
+  if (field || row.length) rows.push([...row, field])
+  return rows
+}
+
+const csvField = (value) => (/[",;\n\r]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value)
+
 const file = join(ROOT, 'codes-essai', `${campaign}.csv`)
+// Notes déjà prises (« envoyé à ») : gardées d'une exécution à l'autre
+const sentTo = new Map()
+if (existsSync(file)) {
+  const [header = [], ...rows] = parseCsv(readFileSync(file, 'utf8'))
+  const codeIndex = header.indexOf('code')
+  const sentIndex = header.indexOf('envoye_a')
+  if (codeIndex >= 0 && sentIndex >= 0) for (const row of rows) if (row[codeIndex]) sentTo.set(row[codeIndex], row[sentIndex] ?? '')
+}
+
+const lines = [
+  'code,deja_utilise,lien_inscription,envoye_a',
+  ...codes.map((c) =>
+    [c.code, c.redeemed ? 'oui' : 'non', `${SIGNUP_URL}${c.code}`, sentTo.get(c.code) ?? ''].map(csvField).join(',')
+  ),
+]
 mkdirSync(dirname(file), { recursive: true })
 writeFileSync(file, lines.join('\n') + '\n')
 
