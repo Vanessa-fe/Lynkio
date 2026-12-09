@@ -134,7 +134,11 @@ par Vanessa le 9/12 ; PR #256)
   **Ne pas mettre en ligne #256 sans 00114.**
 - Plafond et script (00115, PR suivante) : `trial_campaigns` (testeuses-2026-12 = 50 codes, jusqu'au 31/1/2027),
   trigger qui refuse tout code au-delà, `npm run codes:essai -- testeuses-2026-12` → `codes-essai/*.csv` (ignoré par Git).
-- Reste : mise en ligne de 00113 à 00115 ensemble (OK de Vanessa), génération par le script, cas 14 en vrai avec une
+- 9/12 ~14 h 10 (Paris) : 00113, 00114 et 00115 appliquées en prod (OK de Vanessa). La 00115 l'a été **sans sa ligne
+  `DROP FUNCTION public.generate_trial_codes(TEXT, INT, INT, TIMESTAMPTZ)`** (le serveur Supabase demandait une
+  confirmation impossible à donner) : Vanessa lance cette ligne dans l'éditeur SQL, la prod rejoint alors le fichier.
+  Sans elle, l'ancienne fonction reste mais ne peut pas dépasser le plafond (trigger).
+- Reste : mise en ligne du site (OK de Vanessa), génération par le script, cas 14 en vrai avec une
   adresse jetable. Ensuite : offre de lancement 1 an pour la cohorte (coupon Stripe 12 mois au checkout).
 - Types : seules `redeem_trial_code` et `trial_code_available` ajoutées à la main dans `database.generated.ts`
   (pas de Docker ici) ; `npm run supabase:generate-types` après la mise en ligne complétera le reste.
