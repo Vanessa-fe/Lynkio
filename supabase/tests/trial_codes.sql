@@ -1,5 +1,5 @@
 -- =====================================================================
--- Tests : codes d'essai à usage unique (migrations 00113 et 00114, plan docs/plan-codes-essai.md)
+-- Tests : codes d'essai à usage unique (migrations 00113, 00114 et 00115, plan docs/plan-codes-essai.md)
 -- =====================================================================
 --
 -- Tout se passe dans une transaction ANNULÉE à la fin (ROLLBACK). Lancé par npm run test:integration (base
@@ -9,6 +9,10 @@
 -- Les numéros renvoient au tableau de cas du plan.
 
 BEGIN;
+
+INSERT INTO public.trial_campaigns (name, max_codes, trial_days) VALUES
+  ('test-campagne', 10, 30),
+  ('test-generation', 50, 30);
 
 INSERT INTO public.trial_codes (code, campaign, trial_days, expires_at) VALUES
   ('FILO-TEST-AAAA', 'test-campagne', 30, NULL),
@@ -94,7 +98,7 @@ BEGIN
 
   -- 11. anon ne génère pas de codes et n'en applique pas
   BEGIN
-    PERFORM public.generate_trial_codes('pirate', 1);
+    PERFORM public.generate_trial_codes('testeuses-2026-12');
     RAISE EXCEPTION 'ÉCHEC 11 : anon génère des codes';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
@@ -165,7 +169,7 @@ BEGIN
 
   -- 11. Un compte connecté ne génère pas de codes et n'en applique pas pour quelqu'un d'autre
   BEGIN
-    PERFORM public.generate_trial_codes('pirate', 1);
+    PERFORM public.generate_trial_codes('testeuses-2026-12');
     RAISE EXCEPTION 'ÉCHEC 11 : authenticated génère des codes';
   EXCEPTION WHEN insufficient_privilege THEN NULL;
   END;
@@ -186,7 +190,7 @@ $$;
 RESET ROLE;
 
 -- ---------------------------------------------------------------------
--- 13. Génération (service_role)
+-- 13. Génération (service_role) et plafond par campagne (00115)
 -- ---------------------------------------------------------------------
 SET LOCAL ROLE service_role;
 DO $$
@@ -194,13 +198,51 @@ DECLARE
   v_count int;
   v_distinct int;
   v_bad int;
+  v_first text[];
+  v_again text[];
 BEGIN
-  SELECT count(*), count(DISTINCT code), count(*) FILTER (WHERE code !~ '^FILO-[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$' OR campaign <> 'test-generation' OR trial_days <> 30)
-  INTO v_count, v_distinct, v_bad
-  FROM public.generate_trial_codes('test-generation', 50, 30, now() + interval '30 days');
+  -- 13. Complète jusqu'au plafond : 50 codes distincts, bon format, durée de la campagne
+  SELECT count(*), count(DISTINCT code), count(*) FILTER (WHERE code !~ '^FILO-[A-HJKMNP-Z2-9]{4}-[A-HJKMNP-Z2-9]{4}$' OR redeemed),
+         array_agg(code ORDER BY code)
+  INTO v_count, v_distinct, v_bad, v_first
+  FROM public.generate_trial_codes('test-generation');
   IF v_count <> 50 OR v_distinct <> 50 OR v_bad <> 0 THEN
     RAISE EXCEPTION 'ÉCHEC 13 : % codes, % distincts, % mal formés', v_count, v_distinct, v_bad;
   END IF;
+  IF EXISTS (SELECT 1 FROM public.trial_codes WHERE campaign = 'test-generation' AND trial_days <> 30) THEN
+    RAISE EXCEPTION 'ÉCHEC 13 : durée différente de celle de la campagne';
+  END IF;
+
+  -- 15. Relancée : aucun code de plus, les mêmes codes
+  SELECT array_agg(code ORDER BY code) INTO v_again FROM public.generate_trial_codes('test-generation');
+  IF v_again IS DISTINCT FROM v_first THEN RAISE EXCEPTION 'ÉCHEC 15 : la relance change les codes'; END IF;
+  IF (SELECT count(*) FROM public.trial_codes WHERE campaign = 'test-generation') <> 50 THEN
+    RAISE EXCEPTION 'ÉCHEC 15 : plafond dépassé par la relance';
+  END IF;
+
+  -- 16. Insertion à la main au-delà du plafond : refusée par la base
+  BEGIN
+    INSERT INTO public.trial_codes (code, campaign) VALUES ('FILO-HORS-PLAF', 'test-generation');
+    RAISE EXCEPTION 'ÉCHEC 16 : 51e code accepté';
+  EXCEPTION WHEN check_violation THEN NULL;
+  END;
+
+  -- 16 bis. Campagne complétée en partie (5 codes à la main sur 10) : la génération ajoute les 5 manquants
+  SELECT count(*) INTO v_count FROM public.generate_trial_codes('test-campagne');
+  IF v_count <> 10 THEN RAISE EXCEPTION 'ÉCHEC 16 bis : % codes au lieu de 10', v_count; END IF;
+
+  -- 17. Campagne inconnue : refusée (génération et insertion)
+  BEGIN
+    PERFORM public.generate_trial_codes('inconnue');
+    RAISE EXCEPTION 'ÉCHEC 17 : campagne inconnue acceptée';
+  EXCEPTION WHEN raise_exception THEN
+    IF SQLERRM LIKE 'ÉCHEC%' THEN RAISE; END IF;
+  END;
+  BEGIN
+    INSERT INTO public.trial_codes (code, campaign) VALUES ('FILO-SANS-CAMP', 'inconnue');
+    RAISE EXCEPTION 'ÉCHEC 17 : code sans campagne accepté';
+  EXCEPTION WHEN foreign_key_violation THEN NULL;
+  END;
 END;
 $$;
 RESET ROLE;

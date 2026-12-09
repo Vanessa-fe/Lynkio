@@ -1,5 +1,5 @@
 /**
- * Codes d'essai à usage unique (campagne testeuses, plan docs/plan-codes-essai.md, migration 00113).
+ * Codes d'essai à usage unique (campagne testeuses, plan docs/plan-codes-essai.md, migrations 00113 à 00115).
  * La règle (usage unique, durée, date limite) vit en base ; ici, seulement la forme du code et les messages.
  */
 

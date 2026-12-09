@@ -46,3 +46,6 @@ next-env.d.ts
 # Local Netlify folder
 .netlify
 .env.local.de-cote
+
+# Codes d'essai générés (scripts/generer-codes-essai.mjs) : jamais dans le dépôt
+/codes-essai/

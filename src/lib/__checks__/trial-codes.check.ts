@@ -21,8 +21,8 @@ test('Format : FILO-XXXX-XXXX sans caractères ambigus', () => {
   assert.ok(!isTrialCodeFormat(''))
 })
 
-test('Même alphabet que generate_trial_codes (migration 00113)', () => {
-  const sql = readFileSync(new URL('../../../supabase/migrations/00113_trial_codes.sql', import.meta.url), 'utf8')
+test('Même alphabet que generate_trial_codes (migration 00115)', () => {
+  const sql = readFileSync(new URL('../../../supabase/migrations/00115_trial_campaigns_cap.sql', import.meta.url), 'utf8')
   const alphabet = sql.match(/c_alphabet CONSTANT TEXT := '([A-Z0-9]+)'/)?.[1]
   assert.ok(alphabet, 'alphabet introuvable dans la migration')
   assert.equal(alphabet.length, 31)

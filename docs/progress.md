@@ -132,8 +132,9 @@ par Vanessa le 9/12 ; PR #256)
 - Correctif 00114 (PR suivante) : 00113 oubliait la règle OAuth de 00111 (CI rouge après la fusion de #256, cas C1/C2) ;
   ajout de `oauth_denied` sur `trial_codes` et de la garde `is_oauth_client()` dans les deux fonctions appelables.
   **Ne pas mettre en ligne #256 sans 00114.**
-- Reste : mise en ligne (OK de Vanessa), génération des 50 codes
-  (`select * from generate_trial_codes('testeuses-2026-12', 50, 30, '2027-01-31');`), cas 14 en vrai avec une
+- Plafond et script (00115, PR suivante) : `trial_campaigns` (testeuses-2026-12 = 50 codes, jusqu'au 31/1/2027),
+  trigger qui refuse tout code au-delà, `npm run codes:essai -- testeuses-2026-12` → `codes-essai/*.csv` (ignoré par Git).
+- Reste : mise en ligne de 00113 à 00115 ensemble (OK de Vanessa), génération par le script, cas 14 en vrai avec une
   adresse jetable. Ensuite : offre de lancement 1 an pour la cohorte (coupon Stripe 12 mois au checkout).
 - Types : seules `redeem_trial_code` et `trial_code_available` ajoutées à la main dans `database.generated.ts`
   (pas de Docker ici) ; `npm run supabase:generate-types` après la mise en ligne complétera le reste.
