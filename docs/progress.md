@@ -316,3 +316,11 @@ ouvrir le serveur aux utilisatrices (page d'aide « Connecter Claude ») ; la de
   médiane 599 ms (285 à 1 023). Vu du navigateur : 774 ms pour un appel, 215 ms pour la liste des outils (sans
   contrôle ni base). Pas de série « avant » comparable en production (deux appels isolés : 816 et 1 476 ms) : le gain
   exact n'est pas chiffré. Prochain levier : les régions de Netlify et de Supabase (Londres).
+
+## Passage au VPS (Coolify), 16/12
+
+- Copie de test de Filonea sur Coolify (projet « Filonea », app `filonea`), identique à filonea.fr sur les pages
+  publiques, `/login`, `/api/mcp` et le relais PostHog. Rien de basculé. Détail et plan : [migration-coolify.md](migration-coolify.md), PR #260 (brouillon).
+- Décision : Dockerfile sans `COPY public/` (le dépôt n'en a pas). PR non fusionnée avant la bascule, car
+  `output: 'standalone'` change la construction Netlify.
+- Prochaine étape : Vanessa recopie 4 secrets dans Coolify, puis feu vert pour la bascule DNS (OVH).
