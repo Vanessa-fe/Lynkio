@@ -331,3 +331,7 @@ ouvrir le serveur aux utilisatrices (page d'aide « Connecter Claude ») ; la de
 - Mise en ligne désormais : fusion dans `main` puis déploiement Coolify (app `filonea`). `scripts/mettre-en-ligne.sh`
   (Netlify) n'est plus la mise en ligne : à adapter dans une PR séparée. Site Netlify gardé une semaine (retour arrière).
 - Reste : connexion avec le Compte Test et MCP OAuth vérifiés par Vanessa (la session du navigateur avait expiré).
+- 16/12 ~8 h 30 (Paris) : mise en ligne adaptée à Coolify (PR suivante) : `scripts/mettre-en-ligne.sh --prod` lance
+  le déploiement de `main` par l'API Coolify, attend la fin et contrôle `/`, `/login`, `/api/mcp`. Déploiement
+  automatique à chaque fusion **coupé** dans Coolify (comme sur Netlify) : Vanessa garde la main sur la mise en ligne.
+  CLAUDE.md à jour (Coolify, DNS OVH sans Cloudflare).
