@@ -1,6 +1,7 @@
 import 'server-only'
 import { after } from 'next/server'
 import type { createClient } from '@/lib/supabase/server'
+import { brevoListIds } from '@/lib/brevo-lists'
 
 const BREVO_API_URL = 'https://api.brevo.com/v3'
 
@@ -11,9 +12,6 @@ const TEAM_INBOX = 'contact@filonea.fr'
 // Boîte du formulaire d'aide (questions, problèmes, facturation)
 const SUPPORT_INBOX = 'support@filonea.fr'
 
-// Liste Brevo « Inscrits Filonea » : tous les comptes confirmés (e-mails de l'essai) ; les e-mails
-// marketing ne vont qu'aux contacts OPT_IN = oui (numéro de liste visible dans Contacts > Listes)
-const SIGNUP_LIST_ID = 3
 
 /**
  * Appel à l'API de Brevo. Sans clé, rien n'est envoyé (renvoie false).
@@ -63,12 +61,19 @@ export async function sendSignupNotification(signup: { email: string; confirmati
   })
 }
 
-type BrevoContact = { email: string; opt_in: boolean; attributes: Record<string, string | boolean | null> }
+type BrevoContact = {
+  email: string
+  opt_in: boolean
+  // Listes en plus de « Inscrits Filonea » (campagne du code d'essai), absent avant la migration 00116
+  list_ids?: number[]
+  attributes: Record<string, string | boolean | null>
+}
 
 /**
  * Fiche Brevo du compte connecté (e-mails du cycle d'essai) : ajout à la liste des inscrits et mise à
- * jour des champs PRENOM, ENTREPRISE, METIER, DATE_INSCRIPTION, FIN_ESSAI, STATUT, OFFRE et
- * A_LANCE_RECHERCHE, calculés en base (fonction brevo_contact). Envoyé après la réponse, sans bloquer.
+ * jour des champs PRENOM, ENTREPRISE, METIER, DATE_INSCRIPTION, FIN_ESSAI, STATUT, OFFRE,
+ * A_LANCE_RECHERCHE et CAMPAGNE, calculés en base (fonction brevo_contact), plus la liste de la campagne du
+ * code d'essai quand elle en a une (trial_campaigns.brevo_list_id). Envoyé après la réponse, sans bloquer.
  *
  * withOptIn : seulement à la confirmation de l'adresse, pour noter la case « conseils et nouveautés » de
  * l'inscription (OPT_IN). Ensuite on ne l'envoie plus : un désabonnement fait dans Brevo reste respecté.
@@ -93,7 +98,7 @@ export async function sendBrevoContact(contact: BrevoContact, options: { withOpt
   return brevoRequest('/contacts', {
     email: contact.email,
     attributes: options.withOptIn ? { ...contact.attributes, OPT_IN: contact.opt_in } : contact.attributes,
-    listIds: [SIGNUP_LIST_ID],
+    listIds: brevoListIds(contact.list_ids),
     updateEnabled: true,
   })
 }

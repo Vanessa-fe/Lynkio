@@ -349,3 +349,16 @@ ouvrir le serveur aux utilisatrices (page d'aide « Connecter Claude ») ; la de
   (zone « France entière / distanciel », lien « Voir tous les secteurs » peu visible, libellé du métier
   « Assistanat / Gestion » pour les commerciaux), et les deux bugs notés (suivi des recherches auto, Brevo
   `A_LANCE_RECHERCHE`).
+
+## Testeurs ajoutés seuls à leur liste Brevo, 16/12
+
+- Fait : chaque campagne de codes d'essai peut avoir sa liste Brevo (`trial_campaigns.brevo_list_id`, migration
+  00116) ; `brevo_contact` renvoie cette liste et l'attribut `CAMPAGNE`. À l'inscription avec un code
+  `testeuses-2026-12`, la fiche arrive dans « Inscrits Filonea » (3) et « Tester » (6). Plan :
+  [plan-brevo-testeurs.md](plan-brevo-testeurs.md).
+- Décision : liste rangée en base plutôt que dans le code, pour qu'une nouvelle campagne n'ait besoin d'aucune
+  mise en ligne. Les fonctions Edge ne sont pas modifiées (Brevo n'enlève personne d'une liste).
+- Autour : questionnaire testeurs (Google Form Solynk + brouillons Brevo 9 et 10) ; repéré `A_LANCE_RECHERCHE`
+  toujours faux car `pipeline_runs.status` n'atteint jamais `succeeded` pour une testeuse (bug à traiter à part).
+- Prochaine étape : créer l'attribut texte CAMPAGNE dans Brevo, puis appliquer 00116 (OK de Vanessa) et mettre
+  en ligne ; test réel avec un code sur le compte de Vanessa.
