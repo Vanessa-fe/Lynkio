@@ -180,6 +180,10 @@ export async function completeOnboarding(data: OnboardingInput): Promise<ActionR
       syncBrevoContact(supabase, user.id)
     }
   } catch (error) {
+    // Saisie refusée (ex. trop de secteurs) : on dit quoi corriger. Ce n'est pas un bug, rien à envoyer à PostHog.
+    if (error instanceof ZodError) {
+      return { success: false, error: error.issues[0]?.message ?? 'Certaines informations sont invalides' }
+    }
     captureServerError(error, undefined, { action: 'complete_onboarding' })
     return {
       success: false,

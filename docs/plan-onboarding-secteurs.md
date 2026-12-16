@@ -1,6 +1,6 @@
 # Plan : débloquer la fin de l'inscription (plus de 12 secteurs)
 
-16/12/2026. Statut : **en attente de l'OK de Vanessa**, rien n'est codé.
+16/12/2026. Statut : plan validé par Vanessa le 16/12, codé dans la PR #262.
 
 ## Ce qui s'est passé (vérifié)
 
@@ -15,8 +15,8 @@
      (« Une erreur est survenue lors de l'onboarding »), sans dire quoi corriger.
   4. Ce message s'affiche **en haut** du formulaire, alors que le bouton est tout en bas d'une longue page :
      la personne ne le voit pas. Pour elle, « il ne se passe rien ».
-- Le même trou existe dans « Nouvelle recherche » (`strategy-dialog.tsx`, même `SectorPicker`, message vague de
-  `createStrategy` / `updateStrategy`), mais l'erreur y est affichée près du bouton.
+- Le même trou existe dans « Nouvelle recherche » (`strategy-dialog.tsx`, même `SectorPicker`). Là, l'action
+  renvoie déjà le bon message (« 12 secteurs au plus ») près du bouton : seul le sélecteur manquait.
 
 ## Correctif proposé (une PR, sans migration)
 
@@ -24,11 +24,12 @@
    de `validations/strategy.ts` et utilisée par le schéma, une seule source). Arrivé à 12, les secteurs non cochés
    sont grisés et une ligne dit « 12 secteurs au plus : retirez-en un pour en choisir un autre ». On peut toujours
    décocher. Vaut pour l'inscription et pour « Nouvelle recherche ».
-2. **Message clair si ça arrive quand même** : dans `completeOnboarding`, `createStrategy` et `updateStrategy`,
-   une `ZodError` renvoie le message de la règle (« 12 secteurs au plus ») au lieu du message vague.
+2. **Message clair si ça arrive quand même** : dans `completeOnboarding` (comme déjà dans `createStrategy` et
+   `updateStrategy`), une `ZodError` renvoie le message de la règle (« 12 secteurs au plus ») au lieu du message vague.
    Pas d'envoi à PostHog pour ces erreurs de saisie (ce n'est pas un bug) ; les vraies erreurs restent envoyées.
-3. **Erreur visible** : sur la page d'inscription, l'erreur s'affiche aussi juste au-dessus du bouton
-   « Commencer à utiliser Filonea » (le bandeau du haut reste pour le lien « reconnectez-vous »).
+3. **Erreur visible** : sur la page d'inscription, le bandeau d'erreur (avec son lien « reconnectez-vous ») passe
+   du haut du formulaire à juste au-dessus du bouton « Commencer à utiliser Filonea ». Les erreurs de champ
+   (prénom, métier…) restent sous leur champ.
 4. **Garde dans le navigateur** : `onSubmit` vérifie aussi `sectors.length <= 12` avant d'appeler le serveur
    (même message), comme il le fait déjà pour « au moins un secteur / département ».
 

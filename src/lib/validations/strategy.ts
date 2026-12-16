@@ -7,6 +7,10 @@ const sizeValues = STRATEGY_SIZES.map((size) => size.value) as [string, ...strin
 const ageValues = STRATEGY_AGES.map((age) => age.value) as [string, ...string[]]
 
 // Critères « souples » : Sophie prend aussi les entreprises proches, avec moins de points
+// Au-delà, la recherche devient trop large pour que Sophie trie bien.
+// Une seule source : le schéma et le sélecteur de secteurs lisent cette constante.
+export const MAX_SECTOR_GROUPS = 12
+
 export const SOFT_CRITERIA = ['sizes', 'departments', 'ages'] as const
 export type SoftCriterion = (typeof SOFT_CRITERIA)[number]
 
@@ -14,7 +18,7 @@ export type SoftCriterion = (typeof SOFT_CRITERIA)[number]
 export const strategySchema = z.object({
   name: z.string().trim().min(1, 'Donnez un nom à cette recherche').max(80, '80 caractères au plus'),
   approach: z.enum(['profile', 'partner']),
-  sectorGroups: z.array(z.enum(sectorKeys)).min(1, 'Choisissez au moins un secteur').max(12, '12 secteurs au plus'),
+  sectorGroups: z.array(z.enum(sectorKeys)).min(1, 'Choisissez au moins un secteur').max(MAX_SECTOR_GROUPS, `${MAX_SECTOR_GROUPS} secteurs au plus`),
   sizes: z.array(z.enum(sizeValues)).min(1, 'Choisissez au moins une taille'),
   // Vide : toutes les anciennetés
   ages: z
