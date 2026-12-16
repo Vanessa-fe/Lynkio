@@ -8,6 +8,7 @@ import { onboardingSchema, type OnboardingInput } from '@/lib/validations/user-p
 import { completeOnboarding } from '@/lib/actions/user-profile'
 import { THEMES } from '@/lib/constants/themes'
 import { MAX_SEARCH_KEYWORDS } from '@/lib/validations/icp'
+import { MAX_SECTOR_GROUPS } from '@/lib/validations/strategy'
 import { KeywordPicker } from '@/components/settings/keyword-picker'
 import { suggestKeywords } from '@/lib/actions/keyword-suggestions'
 import { cn } from '@/lib/utils'
@@ -84,6 +85,11 @@ export function OnboardingForm({ professions, defaultValues, isReturningUser, em
   const onSubmit = async (data: OnboardingInput) => {
     setError(null)
     const wantsSearch = sectors.length > 0 && departments.length > 0
+    // Même règle que le serveur, vérifiée avant l'envoi (le sélecteur l'applique déjà)
+    if (sectors.length > MAX_SECTOR_GROUPS) {
+      setError(`${MAX_SECTOR_GROUPS} secteurs au plus : retirez-en quelques-uns`)
+      return
+    }
     if (searchRequired && !wantsSearch) {
       setError(
         departments.length === 0
@@ -138,19 +144,6 @@ export function OnboardingForm({ professions, defaultValues, isReturningUser, em
           </CardHeader>
           <form onSubmit={handleSubmit(onSubmit)}>
             <CardContent className="space-y-6">
-              {error && (
-                <div className="p-4 text-sm text-destructive bg-destructive/10 rounded-md space-y-2">
-                  <p>{error}</p>
-                  {error.includes('connecté') && (
-                    <p className="text-xs">
-                      <a href="/login" className="underline hover:text-destructive/80">
-                        Cliquez ici pour vous reconnecter
-                      </a>
-                    </p>
-                  )}
-                </div>
-              )}
-
               <div className="space-y-2">
                 <Label htmlFor="firstName">Prénom</Label>
                 <Input
@@ -345,6 +338,20 @@ export function OnboardingForm({ professions, defaultValues, isReturningUser, em
                   Vous pourrez modifier le thème à tout moment dans les paramètres
                 </p>
               </div>
+
+              {/* Juste au-dessus du bouton : en haut d'une page longue, l'erreur passait inaperçue */}
+              {error && (
+                <div role="alert" className="p-4 text-sm text-destructive bg-destructive/10 rounded-md space-y-2">
+                  <p>{error}</p>
+                  {error.includes('connecté') && (
+                    <p className="text-xs">
+                      <a href="/login" className="underline hover:text-destructive/80">
+                        Cliquez ici pour vous reconnecter
+                      </a>
+                    </p>
+                  )}
+                </div>
+              )}
 
               <Button type="submit" className="w-full" size="lg" disabled={isLoading}>
                 {isLoading

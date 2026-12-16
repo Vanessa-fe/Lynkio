@@ -6,11 +6,15 @@ import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { SECTOR_GROUPS, sectorSuggestions } from '@/lib/constants/client-sectors'
 import { DEPARTMENTS, DEPARTMENT_LIST } from '@/lib/validations/prospection'
+import { MAX_SECTOR_GROUPS } from '@/lib/validations/strategy'
 import { cn } from '@/lib/utils/cn'
 
 const toggle = (list: string[], value: string) => (list.includes(value) ? list.filter((item) => item !== value) : [...list, value])
 
-/** Secteurs à cocher : d'abord les suggestions du métier, « Voir tous les secteurs » pour le reste */
+/**
+ * Secteurs à cocher : d'abord les suggestions du métier, « Voir tous les secteurs » pour le reste.
+ * Limite appliquée ici aussi (pas seulement au serveur) : sinon l'envoi est refusé sans que la personne sache pourquoi.
+ */
 export function SectorPicker({
   value,
   onChange,
@@ -30,6 +34,7 @@ export function SectorPicker({
     if (showAll || suggested.length === 0) return SECTOR_GROUPS
     return SECTOR_GROUPS.filter((group) => suggested.includes(group.key) || value.includes(group.key))
   }, [showAll, suggested, value])
+  const full = value.length >= MAX_SECTOR_GROUPS
 
   return (
     <div className="space-y-2">
@@ -37,12 +42,14 @@ export function SectorPicker({
       <div className="flex flex-wrap gap-2">
         {visible.map((group) => {
           const selected = value.includes(group.key)
+          // À la limite, on peut encore décocher, mais plus cocher
+          const locked = full && !selected
           return (
             <button
               key={group.key}
               type="button"
               aria-pressed={selected}
-              disabled={disabled}
+              disabled={disabled || locked}
               onClick={() => onChange(toggle(value, group.key))}
               className={cn(
                 'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50',
@@ -55,6 +62,11 @@ export function SectorPicker({
           )
         })}
       </div>
+      {full && (
+        <p className="text-sm text-muted-foreground" role="status">
+          {MAX_SECTOR_GROUPS} secteurs au plus : retirez-en un pour en choisir un autre.
+        </p>
+      )}
       {suggested.length > 0 && (
         <Button type="button" variant="link" className="h-auto px-0" onClick={() => setShowAll((current) => !current)}>
           {showAll ? 'Voir seulement les suggestions' : 'Voir tous les secteurs'}

@@ -335,3 +335,17 @@ ouvrir le serveur aux utilisatrices (page d'aide « Connecter Claude ») ; la de
   le déploiement de `main` par l'API Coolify, attend la fin et contrôle `/`, `/login`, `/api/mcp`. Déploiement
   automatique à chaque fusion **coupé** dans Coolify (comme sur Netlify) : Vanessa garde la main sur la mise en ligne.
   CLAUDE.md à jour (Coolify, DNS OVH sans Cloudflare).
+
+## Inscription bloquée à plus de 12 secteurs, 16/12
+
+- Cause (PostHog, 9/12 16 h 55 Paris) : 4 refus `ZodError` « 12 secteurs au plus » sur `complete_onboarding`. Le
+  sélecteur de secteurs n'avait pas de limite, et le message (vague) s'affichait en haut d'une longue page.
+- Fait (PR #262, sans migration) : `MAX_SECTOR_GROUPS = 12` partagé par le schéma et `SectorPicker` (secteurs grisés à
+  12, phrase d'explication), message de la règle renvoyé par `completeOnboarding` (sans exception PostHog), erreur
+  affichée au-dessus du bouton. Plan et cas de test : [plan-onboarding-secteurs.md](plan-onboarding-secteurs.md).
+- Décision : pas de bouton « Tous les secteurs » (contredirait la limite de 12 ; « tous » voudrait dire « sans filtre
+  secteur », un autre comportement de recherche).
+- Ensuite : mise en ligne par Vanessa, puis écrire aux deux personnes bloquées. Retours de Kenza à traiter à part
+  (zone « France entière / distanciel », lien « Voir tous les secteurs » peu visible, libellé du métier
+  « Assistanat / Gestion » pour les commerciaux), et les deux bugs notés (suivi des recherches auto, Brevo
+  `A_LANCE_RECHERCHE`).
