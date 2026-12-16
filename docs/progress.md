@@ -323,4 +323,11 @@ ouvrir le serveur aux utilisatrices (page d'aide « Connecter Claude ») ; la de
   publiques, `/login`, `/api/mcp` et le relais PostHog. Rien de basculé. Détail et plan : [migration-coolify.md](migration-coolify.md), PR #260 (brouillon).
 - Décision : Dockerfile sans `COPY public/` (le dépôt n'en a pas). PR non fusionnée avant la bascule, car
   `output: 'standalone'` change la construction Netlify.
-- Prochaine étape : Vanessa recopie 4 secrets dans Coolify, puis feu vert pour la bascule DNS (OVH).
+- 16/12 ~7 h 50 (Paris) : **bascule faite**. Vanessa a recopié 3 secrets (Brevo, Hunter, PostHog ; France Travail
+  n'est plus utilisé) et changé le DNS chez OVH : filonea.fr et filonea.com en A 151.80.87.155, www en CNAME vers le
+  domaine nu. Certificats Let's Encrypt émis pour les 4 noms (jusqu'au 16/3/2027). Pages, redirections www/.com/http,
+  `/api/mcp` (401 + métadonnées OAuth), relais PostHog vérifiés. Erreurs « failed-to-find-server-action » juste après
+  la bascule : pages ouvertes avant, construites par Netlify (se règle au rechargement).
+- Mise en ligne désormais : fusion dans `main` puis déploiement Coolify (app `filonea`). `scripts/mettre-en-ligne.sh`
+  (Netlify) n'est plus la mise en ligne : à adapter dans une PR séparée. Site Netlify gardé une semaine (retour arrière).
+- Reste : connexion avec le Compte Test et MCP OAuth vérifiés par Vanessa (la session du navigateur avait expiré).

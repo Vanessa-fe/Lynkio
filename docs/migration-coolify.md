@@ -1,6 +1,6 @@
 # Filonea : passage de Netlify au VPS (Coolify)
 
-Point au **16 décembre 2026, 8 h 40 (heure de Paris)**. Rien n'est basculé : filonea.fr est toujours servi par Netlify.
+Point au **16 décembre 2026, 7 h 55 (heure de Paris)**. **Basculé** le 16/12 vers 7 h 50 : filonea.fr est servi par le VPS.
 
 ## Ce qui est en place
 
