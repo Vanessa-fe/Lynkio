@@ -2,7 +2,7 @@
 
 CRM et outil de prospection B2B augmenté par IA pour freelances. Développeuse solo (Vanessa). Réponds en français.
 Code et noms de variables en anglais. En production sur https://filonea.fr (ancien nom : Lynkio, encore utilisé
-pour le dépôt, Netlify et Supabase). Heures données en heure de Paris (UTC entre parenthèses : pg_cron et les
+pour le dépôt et Supabase). Heures données en heure de Paris (UTC entre parenthèses : pg_cron et les
 journaux Supabase sont en UTC).
 
 ## Stack
@@ -13,7 +13,8 @@ journaux Supabase sont en UTC).
 - IA : OpenAI (clé Filonea pour Pro/essai, quotas `ai_usage`) ou clé de l'utilisateur (BYOK), SDK Anthropic
 - Stripe (paiements, webhook en fonction Edge), PostHog (analytics, projet UE), Resend et Brevo (e-mails)
 - Serveur MCP (`@modelcontextprotocol/server`) : route `src/app/api/mcp`, logique dans `src/lib/mcp/`
-- Déploiement : Netlify (builds automatiques coupés), DNS/CDN : Cloudflare
+- Déploiement : Coolify sur le VPS OVH (app `filonea`, projet « Filonea », branche `main`, déploiement automatique
+  coupé), DNS chez OVH (pas de Cloudflare). Netlify n'héberge plus Filonea depuis le 16/12/2026
 
 ## Commandes
 
@@ -24,7 +25,8 @@ journaux Supabase sont en UTC).
   tests SQL dans `supabase/tests/`)
 - `npm run supabase:generate-types` : régénère `src/types/database.generated.ts` après une migration
 - `npm run build` : seulement si je le demande ou avant une mise en ligne
-- Mise en ligne : `scripts/mettre-en-ligne.sh --prod`. **C'est moi qui la lance**, jamais toi.
+- Mise en ligne : fusion dans `main`, puis `scripts/mettre-en-ligne.sh --prod` (déploiement Coolify, jeton dans
+  `~/.config/coolify-token`). **C'est moi qui la lance**, jamais toi. `--verifier` montre ce qui partirait, sans rien publier
 
 ## Structure
 
