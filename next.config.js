@@ -34,6 +34,8 @@ const securityHeaders = [
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // Serveur Node autonome pour l'image Docker (voir Dockerfile) : image légère, démarrage sans node_modules complet
+  output: 'standalone',
   // Le mode développement de Next.js a besoin d'eval : les règles ne s'appliquent qu'en ligne
   async headers() {
     if (process.env.NODE_ENV !== 'production') return []
@@ -58,8 +60,9 @@ const nextConfig = {
     ],
   },
   // Statistiques PostHog (région Europe) envoyées via filonea.fr/ingest plutôt qu'au domaine de
-  // PostHog, que les bloqueurs de publicité arrêtent souvent. En ligne, c'est netlify.toml qui relaie
-  // (ces réécritures abîment les envois compressés sur Netlify) : celles-ci servent en local.
+  // PostHog, que les bloqueurs de publicité arrêtent souvent. Sur le VPS (serveur Node, voir Dockerfile),
+  // les réécritures ci-dessous relaient aussi en ligne. Sur Netlify, c'était netlify.toml : la fonction
+  // serverless de Netlify abîmait les envois compressés (gzip).
   // Guide d'abord publié sous /connecter-claude (5/12) : renommé pour ne viser aucun assistant en particulier
   async redirects() {
     return [{ source: '/connecter-claude', destination: '/connecter-assistant-ia', permanent: true }]
