@@ -362,3 +362,9 @@ ouvrir le serveur aux utilisatrices (page d'aide « Connecter Claude ») ; la de
   toujours faux car `pipeline_runs.status` n'atteint jamais `succeeded` pour une testeuse (bug à traiter à part).
 - Prochaine étape : créer l'attribut texte CAMPAGNE dans Brevo, puis appliquer 00116 (OK de Vanessa) et mettre
   en ligne ; test réel avec un code sur le compte de Vanessa.
+
+## Hébergeur dans les pages légales, 24/12
+
+- Fait : OVH SAS remplace Netlify dans les mentions légales (nom, adresse, téléphone) et OVHcloud dans la politique de
+  confidentialité ; registre `rgpd-revue.md` mis à jour. VPS à Roubaix (confirmé par Vanessa). Les conditions gardent leur date du 5/12 (texte inchangé).
+- Reste : mise en ligne par Vanessa ; archiver le DPA OVHcloud.

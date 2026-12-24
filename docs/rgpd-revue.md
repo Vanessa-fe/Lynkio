@@ -61,7 +61,7 @@ Table `data_retention_settings`, réglable dans Paramètres > Mon compte :
 | Prestataire | Données | Lieu | Garantie |
 |---|---|---|---|
 | Supabase | Tout | Londres (UK, adéquation) | DPA Supabase |
-| Netlify | Trafic du site | États-Unis | Clauses contractuelles types / DPF |
+| OVHcloud (depuis le 16/12/2026, avant : Netlify) | Trafic du site | Roubaix (France) | DPA OVHcloud |
 | Stripe | Paiement | UE / États-Unis | DPA Stripe |
 | Resend | E-mails de compte | États-Unis | DPA Resend |
 | Brevo | E-mails d'information ; alertes et bilan de Sophie (e-mail, titres d'entreprise, totaux) | France | DPA Brevo |
@@ -69,7 +69,7 @@ Table `data_retention_settings`, réglable dans Paramètres > Mon compte :
 | OpenAI / Anthropic / Google (BYOK) | Fiche entreprise, prénom/poste du contact, présentation | Selon le fournisseur | **Contrat entre l'utilisateur et le fournisseur** (sa clé, ses conditions) ; les API de ces fournisseurs n'entraînent pas leurs modèles sur ces données par défaut |
 | Hunter (BYOK) | Domaine, nom du dirigeant | France | Contrat de l'utilisateur avec Hunter |
 
-À faire côté administratif (hors code) : signer / archiver les DPA en ligne de chaque prestataire (Supabase, Netlify, Stripe, Resend, Brevo, PostHog) et tenir le registre des traitements (ce document peut en servir de base).
+À faire côté administratif (hors code) : signer / archiver les DPA en ligne de chaque prestataire (Supabase, OVHcloud, Stripe, Resend, Brevo, PostHog) et tenir le registre des traitements (ce document peut en servir de base).
 
 ## 7. Tests
 

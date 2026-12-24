@@ -9,8 +9,9 @@ export const metadata: Metadata = {
 }
 
 export default function TermsPage() {
+  // Date propre à cette page : le changement d'hébergeur ne modifie pas les conditions
   return (
-    <LegalPage title="Conditions générales d’utilisation et de vente">
+    <LegalPage title="Conditions générales d’utilisation et de vente" updatedAt="5 décembre 2026">
       <p>
         Ces conditions encadrent l&apos;utilisation du service Filonea, édité par {LEGAL.publisher} ({LEGAL.status},
         SIRET {LEGAL.siret}). Créer un compte vaut acceptation de ces conditions.
