@@ -366,5 +366,5 @@ ouvrir le serveur aux utilisatrices (page d'aide « Connecter Claude ») ; la de
 ## Hébergeur dans les pages légales, 24/12
 
 - Fait : OVH SAS remplace Netlify dans les mentions légales (nom, adresse, téléphone) et OVHcloud dans la politique de
-  confidentialité ; registre `rgpd-revue.md` mis à jour. Les conditions gardent leur date du 5/12 (texte inchangé).
-- Reste : mise en ligne par Vanessa ; noter le centre de données du VPS dans `rgpd-revue.md` ; archiver le DPA OVHcloud.
+  confidentialité ; registre `rgpd-revue.md` mis à jour. VPS à Roubaix (confirmé par Vanessa). Les conditions gardent leur date du 5/12 (texte inchangé).
+- Reste : mise en ligne par Vanessa ; archiver le DPA OVHcloud.

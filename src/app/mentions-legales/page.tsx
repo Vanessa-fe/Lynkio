@@ -27,7 +27,7 @@ export default function LegalNoticePage() {
       <p>Directrice de la publication : {LEGAL.publisher}.</p>
 
       <h2>Hébergement</h2>
-      <p>Le site est hébergé par {LEGAL.host}.</p>
+      <p>Le site est hébergé par {LEGAL.host}. Le serveur est situé à Roubaix (France).</p>
       <p>
         Les données du service (comptes, prospects, réglages) sont hébergées par Supabase, Inc., sur des serveurs
         situés à Londres (Royaume-Uni), pays reconnu par l&apos;Union européenne comme offrant une protection adéquate

@@ -117,7 +117,7 @@ export default function PrivacyPage() {
           comme protecteur par l&apos;Union européenne).
         </li>
         <li>
-          <strong>OVHcloud</strong> (société française) : hébergement du site.
+          <strong>OVHcloud</strong> : hébergement du site, serveur à Roubaix (France).
         </li>
         <li>
           <strong>Brevo</strong> (France) : e-mails liés à votre compte (confirmation d&apos;adresse, mot de passe,

@@ -61,7 +61,7 @@ Table `data_retention_settings`, réglable dans Paramètres > Mon compte :
 | Prestataire | Données | Lieu | Garantie |
 |---|---|---|---|
 | Supabase | Tout | Londres (UK, adéquation) | DPA Supabase |
-| OVHcloud (depuis le 16/12/2026, avant : Netlify) | Trafic du site | Centre de données du VPS à noter ici | DPA OVHcloud |
+| OVHcloud (depuis le 16/12/2026, avant : Netlify) | Trafic du site | Roubaix (France) | DPA OVHcloud |
 | Stripe | Paiement | UE / États-Unis | DPA Stripe |
 | Resend | E-mails de compte | États-Unis | DPA Resend |
 | Brevo | E-mails d'information ; alertes et bilan de Sophie (e-mail, titres d'entreprise, totaux) | France | DPA Brevo |
