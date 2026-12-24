@@ -8,8 +8,8 @@ export const LEGAL = {
   // Formulaire d'aide (questions, problèmes, facturation) : distinct de la boîte à idées
   supportEmail: 'support@filonea.fr',
   vat: 'TVA non applicable, article 293 B du Code général des impôts',
-  host: 'Netlify, Inc., 101 2nd Street, San Francisco, CA 94105, États-Unis',
-  updatedAt: '5 décembre 2026',
+  host: 'OVH SAS (OVHcloud), 2 rue Kellermann, 59100 Roubaix, France, téléphone : +33 9 72 10 10 07',
+  updatedAt: '24 décembre 2026',
 }
 
 export const LEGAL_ROUTES = ['/mentions-legales', '/conditions', '/confidentialite']

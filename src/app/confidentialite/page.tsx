@@ -117,8 +117,7 @@ export default function PrivacyPage() {
           comme protecteur par l&apos;Union européenne).
         </li>
         <li>
-          <strong>Netlify</strong> : hébergement du site (États-Unis, avec les garanties prévues par le RGPD pour les
-          transferts hors d&apos;Europe).
+          <strong>OVHcloud</strong> (société française) : hébergement du site.
         </li>
         <li>
           <strong>Brevo</strong> (France) : e-mails liés à votre compte (confirmation d&apos;adresse, mot de passe,
